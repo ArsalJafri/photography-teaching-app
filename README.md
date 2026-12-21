@@ -29,3 +29,20 @@ Run `python collect.py prepare` to save the reviewed crops, full inputs and anno
 Run `python collect.py vision` on macOS with Swift and Apple Vision available. Run `python collect.py model` with the local Gemma 4 12B MLX model available through LM Studio on 127.0.0.1:1234. Both read the same reviewed PNG crops. Repeat both collection steps after changing the inputs.
 
 Run `python evaluate.py` to score the saved responses offline. Open `results/pilot/pilot.md` for overlays or `scores.json` for coordinates and measurements. The summary uses the first occurrence of each distinct crop. Frame proposals are scored separately on the full screenshots. The pilot compares counts against reviewed visible faces. Inspect the linked boxes to confirm correspondence. All proposals require review.
+
+## Commons evaluation
+
+`commons.json` records the 50 source pages, artists, licenses, thumbnail URLs, file hashes, visual review labels and fixed split. Keep the downloaded thumbnails under `fixtures/commons/<id>.jpg`. The probe checks SHA-256 before rendering. The reviewed points use thousandths of the upright image width and height. Each source has one split, including its simulated viewport.
+
+Use the same local detector setup as the pilot. Run the following stages for `tune`, then repeat them for `held` in the same order.
+
+```sh
+python benchmark.py prepare tune
+python benchmark.py vision tune
+python benchmark.py model tune
+python benchmark.py score tune
+```
+
+Scoring reads cached results in `results/commons/`. Keep the model and detector settings fixed within one run. For a fresh experiment use a new results directory by archiving the previous run first. The scoring step checks each response against its rendered input hash. The tuning step freezes the best of 5%, 4% and 6% on the reviewed single-face labels, preferring the first value on ties.
+
+Open `tune.md` and `held.md` for overlays. Each split's JSON contains the numeric evidence. A detector box must contain the reviewed center to match. Ambiguous scenes have no exact face count. On clear single faces, agreement compares the proposed vertical third or neither against the visual label. Multiple detections, partial faces and ambiguous scenes require review. The labels are visual estimates from one review pass. No claim is released by this benchmark.
