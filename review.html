@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Photo review</title>
+<style>
+* {box-sizing:border-box}
+body {background:#f6f5f0;color:#212b26;font:16px/1.45 system-ui;margin:0}
+main {max-width:1410px;margin:auto;padding:24px 4vw}
+header,footer,.row {display:flex;align-items:center;justify-content:space-between;gap:12px}
+header {border-bottom:1px solid #cccfc6;padding-bottom:18px;margin-bottom:24px}
+strong {font-size:21px;letter-spacing:-.7px}
+small,#saved {font-size:13px;color:#59635d}
+progress {accent-color:#166747;width:120px;height:7px}
+section {display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,30%);gap:4vw}
+#stage {background:#151917;border-radius:12px;height:clamp(430px,75vh,940px);display:grid;place-items:center;overflow:hidden}
+#frame {position:relative;max-width:100%;line-height:0}
+img {display:block;max-width:100%;max-height:clamp(430px,75vh,940px);cursor:crosshair;user-select:none}
+#mark {position:absolute;width:24px;height:24px;border:2px solid white;box-shadow:0 0 0 2px #153d2b;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#mark:after {content:"";position:absolute;top:8px;left:8px;background:white;border-radius:50%;width:4px;height:4px;box-shadow:0 0 2px black}
+aside {align-self:center}
+h1 {font:normal clamp(32px,2.7vw,44px)/1.08 Georgia,serif;letter-spacing:-1px;margin:12px 0}
+p {margin:0 0 20px;color:#515c54}
+button {cursor:pointer;background:transparent;color:inherit;border:1px solid #b8bfb7;padding:12px 15px;border-radius:9px;font:inherit;text-align:left}
+button:hover {border-color:#19684c}
+button:disabled {cursor:default;opacity:.42}
+button[aria-pressed=true] {background:#dfede2;border-color:#176947;color:#13472f}
+#choices {display:grid;gap:8px}
+#choices button[aria-pressed=true]:after {content:"✓";float:right}
+#optional {margin:18px 0 0}
+#optional button {font-size:14px;padding:8px}
+#hint {margin:12px 0;color:#215a41;font-size:15px}
+footer {margin:20px 0 12px;padding-top:16px;border-top:1px solid #cccfc6}
+#next,#export {background:#13583e;color:white;text-align:center;flex:1}
+#export {width:100%;margin-top:12px}
+@media(max-width:800px){
+main {padding:16px} section {grid-template-columns:1fr;gap:18px}
+header {margin-bottom:12px;padding-bottom:12px} progress {display:none}
+#stage {height:42vh} img {max-height:42vh} h1 {font-size:30px}
+}
+</style>
+<main>
+<header><strong>Photo review</strong><div class="row"><small id="count"></small><progress id="progress"></progress></div></header>
+<section>
+<div id="stage"><div id="frame"><img id="photo" alt="Photo to review" draggable="false"><span id="mark" hidden></span></div></div>
+<aside>
+<small id="index"></small>
+<h1>What do you see?</h1>
+<p>If one face is clear, click near the middle of the visible face. A rough estimate is fine.</p>
+<div id="choices">
+<button data-choice="single">One clear face</button>
+<button data-choice="multiple">Several faces</button>
+<button data-choice="none">No clear face</button>
+<button data-choice="unsure">I’m unsure</button>
+</div>
+<div id="hint" aria-live="polite"></div>
+<div id="optional" hidden>
+<p>Does the face look close to a third of the way across from either edge? <small>Optional</small></p>
+<div id="impressions">
+<button data-value="left">Left</button>
+<button data-value="right">Right</button>
+<button data-value="neither">Neither</button>
+<button data-value="unsure">Unsure</button>
+</div>
+</div>
+<footer><button id="back">Back</button><button id="next">Next photo →</button></footer>
+<div id="saved" role="status"></div>
+<button id="export" hidden>Download answers</button>
+</aside>
+</section>
+</main>
+<script>
+const photos = /*PHOTOS*/[]
+const byId = id => document.getElementById(id)
+const photo = byId('photo')
+const mark = byId('mark')
+const key = 'photo-review-v1-' + photos.map(p => p.id).join('-')
+let answers = {}
+let storage = true
+try {
+  answers = JSON.parse(localStorage.getItem(key) || '{}')
+} catch {
+  storage = false
+}
+function complete(item) {
+  const answer = answers[item.id]
+  return Boolean(answer && (answer.choice !== 'single' || answer.anchor))
+}
+let index = Math.max(0, photos.findIndex(item => !complete(item)))
+function show() {
+  const item = photos[index]
+  const answer = answers[item.id] || {}
+  const single = answer.choice === 'single'
+  const count = photos.filter(complete).length
+  if (photo.getAttribute('src') !== item.id + '.png') photo.src = item.id + '.png'
+  byId('index').textContent = 'Photo ' + (index + 1) + ' of ' + photos.length
+  byId('count').textContent = count + ' of ' + photos.length + ' reviewed'
+  byId('progress').max = photos.length
+  byId('progress').value = count
+  for (const button of document.querySelectorAll('[data-choice]')) {
+    button.setAttribute('aria-pressed', button.dataset.choice === answer.choice)
+  }
+  for (const button of document.querySelectorAll('[data-value]')) {
+    button.setAttribute('aria-pressed', button.dataset.value === answer.impression)
+  }
+  mark.hidden = !answer.anchor
+  if (answer.anchor) {
+    mark.style.left = 100 * (answer.anchor[0] + .5) / item.width + '%'
+    mark.style.top = 100 * (answer.anchor[1] + .5) / item.height + '%'
+  }
+  byId('optional').hidden = !answer.anchor
+  byId('hint').textContent = single ? (answer.anchor ? 'Click again to adjust your mark.' : 'Click the face to place your mark.') : ''
+  byId('back').disabled = index === 0
+  byId('next').disabled = !complete(item)
+  const last = index === photos.length - 1
+  byId('next').hidden = last && count === photos.length
+  byId('next').textContent = last ? 'First unfinished photo' : 'Next photo →'
+  byId('export').hidden = count !== photos.length
+  byId('saved').textContent = storage ? 'Progress saved in this browser.' : 'Browser storage unavailable. Keep this page open until you download.'
+}
+function save(answer) {
+  answers[photos[index].id] = answer
+  try {
+    localStorage.setItem(key, JSON.stringify(answers))
+  } catch {
+    storage = false
+  }
+  show()
+}
+byId('choices').onclick = event => {
+  const choice = event.target.dataset.choice
+  if (choice && answers[photos[index].id]?.choice !== choice) save({choice})
+}
+photo.onclick = event => {
+  const rect = photo.getBoundingClientRect()
+  const item = photos[index]
+  if (!photo.naturalWidth) return
+  const x = Math.min(item.width - 1, Math.floor((event.clientX - rect.left) * item.width / rect.width))
+  const y = Math.min(item.height - 1, Math.floor((event.clientY - rect.top) * item.height / rect.height))
+  save({choice:'single', anchor:[x,y]})
+}
+byId('impressions').onclick = event => {
+  const value = event.target.dataset.value
+  if (value) save({...answers[photos[index].id], impression:value})
+}
+byId('next').onclick = () => {
+  index = index + 1 < photos.length ? index + 1 : photos.findIndex(item => !complete(item))
+  show()
+}
+byId('back').onclick = () => { index--; show() }
+byId('export').onclick = () => {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)], {type:'application/json'}))
+  link.download = 'photo-answers.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+if (photos.length) show()
+else byId('stage').textContent = 'Run python review.py and open results/commons/review.html.'
+</script>
+</html>
