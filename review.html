@@ -17,8 +17,8 @@ section {display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,30%);gap:
 #stage {background:#151917;border-radius:12px;height:clamp(430px,75vh,940px);display:grid;place-items:center;overflow:hidden}
 #frame {position:relative;max-width:100%;line-height:0}
 img {display:block;max-width:100%;max-height:clamp(430px,75vh,940px);cursor:crosshair;user-select:none}
-#mark {position:absolute;width:24px;height:24px;border:2px solid white;box-shadow:0 0 0 2px #153d2b;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-#mark:after {content:"";position:absolute;top:8px;left:8px;background:white;border-radius:50%;width:4px;height:4px;box-shadow:0 0 2px black}
+.marker {position:absolute;width:24px;height:24px;border:2px solid white;box-shadow:0 0 0 2px #153d2b;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.marker:after {content:"";position:absolute;top:8px;left:8px;background:white;border-radius:50%;width:4px;height:4px;box-shadow:0 0 2px black}
 aside {align-self:center}
 h1 {font:normal clamp(32px,2.7vw,44px)/1.08 Georgia,serif;letter-spacing:-1px;margin:12px 0}
 p {margin:0 0 20px;color:#515c54}
@@ -40,10 +40,11 @@ header {margin-bottom:12px;padding-bottom:12px} progress {display:none}
 #stage {height:42vh} img {max-height:42vh} h1 {font-size:30px}
 }
 </style>
+<body data-review="faces">
 <main>
 <header><strong>Photo review</strong><div class="row"><small id="count"></small><progress id="progress"></progress></div></header>
 <section>
-<div id="stage"><div id="frame"><img id="photo" alt="Photo to review" draggable="false"><span id="mark" hidden></span></div></div>
+<div id="stage"><div id="frame"><img id="photo" alt="Photo to review" draggable="false"><span id="mark" class="marker" hidden></span><span id="background" class="marker" style="border-color:#ff80dc" hidden></span></div></div>
 <aside>
 <small id="index"></small>
 <h1>What do you see?</h1>
@@ -64,6 +65,11 @@ header {margin-bottom:12px;padding-bottom:12px} progress {display:none}
 <button data-value="unsure">Unsure</button>
 </div>
 </div>
+<div id="patch" hidden>
+<p>Optional · Pick a background detail you’d compare with your subject for brightness.</p>
+<button id="pick">Mark background</button>
+<button id="clear" hidden>Remove background</button>
+</div>
 <footer><button id="back">Back</button><button id="next">Next photo →</button></footer>
 <div id="saved" role="status"></div>
 <button id="export" hidden>Download answers</button>
@@ -73,9 +79,20 @@ header {margin-bottom:12px;padding-bottom:12px} progress {display:none}
 <script>
 const photos = /*PHOTOS*/[]
 const byId = id => document.getElementById(id)
+const subjects = document.body.dataset.review === 'subjects'
+let pickingBackground = false
+if (subjects) {
+  document.title = 'Subject review'
+  document.querySelector('header strong').textContent = document.title
+  document.querySelector('h1').textContent = 'What catches your eye first?'
+  document.querySelector('aside p').textContent = 'Click a detail that draws your attention. If nothing stands out, choose the closest description below.'
+  document.querySelector('[data-choice=single]').textContent = 'One main subject'
+  document.querySelector('[data-choice=multiple]').textContent = 'Several subjects compete'
+  document.querySelector('[data-choice=none]').textContent = 'No single focal point'
+}
 const photo = byId('photo')
 const mark = byId('mark')
-const key = 'photo-review-v1-' + photos.map(p => p.id).join('-')
+const key = (subjects ? 'subject-review-v1-' : 'photo-review-v1-') + photos.map(p => p.id).join('-')
 let answers = {}
 let storage = true
 try {
@@ -109,8 +126,21 @@ function show() {
     mark.style.left = 100 * (answer.anchor[0] + .5) / item.width + '%'
     mark.style.top = 100 * (answer.anchor[1] + .5) / item.height + '%'
   }
-  byId('optional').hidden = !answer.anchor
+  byId('optional').hidden = subjects || !answer.anchor
+  byId('patch').hidden = !subjects || !answer.anchor
+  const background = byId('background')
+  background.hidden = !answer.background
+  if (answer.background) {
+    background.style.left = 100 * (answer.background[0] + .5) / item.width + '%'
+    background.style.top = 100 * (answer.background[1] + .5) / item.height + '%'
+  }
+  byId('clear').hidden = !answer.background
+  byId('pick').textContent = pickingBackground ? 'Cancel' : 'Mark background'
   byId('hint').textContent = single ? (answer.anchor ? 'Click again to adjust your mark.' : 'Click the face to place your mark.') : ''
+  if (subjects && single) {
+    byId('hint').textContent = pickingBackground ? 'Click the background to place a pink mark.' :
+      (answer.anchor ? 'Click again to move the white subject mark.' : 'Click your main subject.')
+  }
   byId('back').disabled = index === 0
   byId('next').disabled = !complete(item)
   const last = index === photos.length - 1
@@ -120,6 +150,7 @@ function show() {
   byId('saved').textContent = storage ? 'Progress saved in this browser.' : 'Browser storage unavailable. Keep this page open until you download.'
 }
 function save(answer) {
+  pickingBackground = false
   answers[photos[index].id] = answer
   try {
     localStorage.setItem(key, JSON.stringify(answers))
@@ -135,24 +166,44 @@ byId('choices').onclick = event => {
 photo.onclick = event => {
   const rect = photo.getBoundingClientRect()
   const item = photos[index]
-  if (!photo.naturalWidth) return
+  if (!photo.complete || !photo.naturalWidth) return
   const x = Math.min(item.width - 1, Math.floor((event.clientX - rect.left) * item.width / rect.width))
   const y = Math.min(item.height - 1, Math.floor((event.clientY - rect.top) * item.height / rect.height))
-  save({choice:'single', anchor:[x,y]})
+  const previous = answers[item.id]
+  if (pickingBackground) {
+    const [sx, sy] = previous.anchor
+    if (Math.abs(x-sx) <= 2*Math.floor(item.width/400) &&
+        Math.abs(y-sy) <= 2*Math.floor(item.height/400)) {
+      byId('hint').textContent = 'These patches overlap. Pick a background detail farther away.'
+      return
+    }
+    save({...previous, background:[x,y]})
+  } else {
+    save({choice:'single', anchor:[x,y]})
+  }
+}
+byId('pick').onclick = () => {
+  pickingBackground = !pickingBackground
+  show()
+}
+byId('clear').onclick = () => {
+  const answer = answers[photos[index].id]
+  save({choice:'single', anchor:answer.anchor})
 }
 byId('impressions').onclick = event => {
   const value = event.target.dataset.value
   if (value) save({...answers[photos[index].id], impression:value})
 }
 byId('next').onclick = () => {
+  pickingBackground = false
   index = index + 1 < photos.length ? index + 1 : photos.findIndex(item => !complete(item))
   show()
 }
-byId('back').onclick = () => { index--; show() }
+byId('back').onclick = () => { pickingBackground = false; index--; show() }
 byId('export').onclick = () => {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)], {type:'application/json'}))
-  link.download = 'photo-answers.json'
+  link.download = subjects ? 'subject-answers.json' : 'photo-answers.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

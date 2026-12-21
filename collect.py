@@ -55,9 +55,9 @@ def prepare():
     return cases
 
 
-def predict(path):
+def predict(path, prompt=PROMPT):
     url = "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
-    parts = [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": url}}]
+    parts = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
     payload = dict(model="gemma-4-12b-it-mlx", messages=[dict(role="user", content=parts)],
                    temperature=0, max_tokens=512, stream=False)
     conn = http.client.HTTPConnection("127.0.0.1", 1234, timeout=180)

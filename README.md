@@ -52,3 +52,9 @@ Open `tune.md` and `held.md` for overlays. Each split's JSON contains the numeri
 After the local click review, run `python controlled_crops.py prepare`, then the same command with `vision`, `model` and `score`. Use the Commons detector setup. Each eligible source yields three equal-width crops at integer thirds and center. Open `results/commons/placements.md` to inspect the overlays. Source photos and clicks stay local.
 
 For brightness run `python foreground.py prepare`, `python foreground.py collect` (macOS Vision), and `python foreground.py score`. Inspect `results/foreground/brightness.md`. The mask is an instance-label image sampled at native photo dimensions using nearest neighbors. A sole detected instance is compared against all other pixels. The reference patches use separate measurements. The coordinates in `tone_targets.json` index a 200 × 200 review image per photo. The cycling checks use the original manifest rectangles.
+
+## Subject proposals and blind review
+
+After the Commons and foreground runs, use `python subject_inputs.py vision` and `python subject_inputs.py model` for the two local collectors. The latter uses the same loopback setup as the earlier pilot. Score cached proposals against the pre-existing detail pairs with `python subjects.py score`.
+
+Generate the blind review with `python subjects.py review` and open `results/commons/subjects.html`. Mark the first detail that draws attention, optionally adding a background point. Competing subjects, no focal point and uncertainty are valid responses. Run `python subjects.py score --answers /path/to/subject-answers.json` on the export. The reviewer report lives in `results/subjects/reviewer/`. Reference scores live separately in `results/subjects/reference/`. Paired scores measure geometric separation only. Tone uses clicked patches, with half-width and half-height of floor(image dimension / 400) pixels around the selected pixel, clipped to the photo.
