@@ -46,3 +46,9 @@ python benchmark.py score tune
 Scoring reads cached results in `results/commons/`. Keep the model and detector settings fixed within one run. For a fresh experiment use a new results directory by archiving the previous run first. The scoring step checks each response against its rendered input hash. The tuning step freezes the best of 5%, 4% and 6% on the reviewed single-face labels, preferring the first value on ties.
 
 Open `tune.md` and `held.md` for overlays. Each split's JSON contains the numeric evidence. A detector box must contain the reviewed center to match. Ambiguous scenes have no exact face count. On clear single faces, agreement compares the proposed vertical third or neither against the visual label. Multiple detections, partial faces and ambiguous scenes require review. The labels are visual estimates from one review pass. No claim is released by this benchmark.
+
+## Controlled placement and foreground experiments
+
+After the local click review, run `python controlled_crops.py prepare`, then the same command with `vision`, `model` and `score`. Use the Commons detector setup. Each eligible source yields three equal-width crops at integer thirds and center. Open `results/commons/placements.md` to inspect the overlays. Source photos and clicks stay local.
+
+For brightness run `python foreground.py prepare`, `python foreground.py collect` (macOS Vision), and `python foreground.py score`. Inspect `results/foreground/brightness.md`. The mask is an instance-label image sampled at native photo dimensions using nearest neighbors. A sole detected instance is compared against all other pixels. The reference patches use separate measurements. The coordinates in `tone_targets.json` index a 200 × 200 review image per photo. The cycling checks use the original manifest rectangles.

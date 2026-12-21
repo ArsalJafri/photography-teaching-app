@@ -134,13 +134,17 @@ def tone(y, regions, crop):
         return {"status": "uncomparable", "reason": "absent_patch"}
     if max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3]):
         return {"status": "invalid", "reason": "overlapping_regions"}
-    subject = float(np.median(patch(y, a)))
-    background = float(np.median(patch(y, b)))
+    return dict(subject=a, background=b, **compare_tone(patch(y, a), patch(y, b)))
+
+
+def compare_tone(subject_values, background_values):
+    subject = float(np.median(subject_values))
+    background = float(np.median(background_values))
     difference = subject - background
     direction = "equal"
     if abs(difference) > 1e-6:
         direction = "brighter" if difference > 0 else "darker"
-    return dict(status="ok", subject=a, background=b, subject_y=subject,
+    return dict(status="ok", subject_y=subject,
                 background_y=background, difference=difference, direction=direction)
 
 
