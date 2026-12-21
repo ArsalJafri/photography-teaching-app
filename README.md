@@ -60,3 +60,9 @@ After the Commons and foreground runs, use `python subject_inputs.py vision` and
 Generate the blind review with `python subjects.py review` and open `results/commons/subjects.html`. Mark the first detail that draws attention, optionally adding a background point. Competing subjects, no focal point and uncertainty are valid responses. Run `python subjects.py score --answers /path/to/subject-answers.json` on the export. The reviewer report lives in `results/subjects/reviewer/`. Reference scores live separately in `results/subjects/reference/`. Paired scores measure geometric separation only. Tone uses clicked patches, with half-width and half-height of floor(image dimension / 400) pixels around the selected pixel, clipped to the photo.
 
 After scoring the blind subject export, run `python subject_review.py`. Open `results/subjects/comparison.html` to compare reviewed patches, detector coverage and one-pixel sensitivity. Each patch moves independently by up to one pixel per axis. Only valid pairs contribute. The check is exploratory and does not change the recorded marks.
+
+## Automatic lesson preview
+
+Run `python lessons.py` after preparing the Commons images and open `results/lessons/index.html`. Run `python lesson_stability.py` for simulated JPEG quality 85 and half-size checks on this set. The output includes `measurements.json` and `stability.json`. For other local SDR photos, pass paths and a new output directory, for example `python lessons.py sample.jpg --out results/sample`.
+
+This research preview locates brightness and red/green relationships using pixels alone. Comparisons are local to the marked patches. The trial rules describe neither subject identity nor photographic intent. Keep images and generated pages local. Source credits are in `commons.json`.

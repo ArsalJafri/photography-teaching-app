@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f0;color:#202c26;font:16px/1.5 system-ui}
+main{max-width:1320px;margin:auto;padding:24px 4vw}
+header,nav,.tools,.pair{display:flex;align-items:center;gap:12px}
+header,.tools{justify-content:space-between}
+header{border-bottom:1px solid #ccd0c6;padding-bottom:16px}
+strong{font:normal 30px Georgia;letter-spacing:-1px}
+small{color:#59635d;font-size:14px}
+button{cursor:pointer;background:transparent;border:1px solid #c4c9bd;border-radius:9px;
+padding:9px 14px;font:inherit;color:inherit}
+button:hover{border-color:#174a36}
+button[aria-pressed=true]{color:white;background:#174a36}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,32%);gap:3vw;margin:26px 0}
+#stage{display:grid;place-items:center;background:#1a211e;min-height:360px;border-radius:10px;overflow:hidden}
+#frame{position:relative;line-height:0;max-width:100%}
+#mainPhoto{display:block;max-width:100%;max-height:66vh}
+.mark{position:absolute;outline:2px solid white;box-shadow:0 0 0 3px #202c26}
+.mark::before{content:attr(data-label);position:absolute;bottom:calc(100% + 5px);left:50%;
+transform:translateX(-50%);width:21px;line-height:21px;background:white;border-radius:50%;
+text-align:center;font-weight:bold;font-size:12px;box-shadow:0 1px 4px #2228}
+.mark.low::before{top:calc(100% + 5px);bottom:auto}
+.tools{padding:12px 0}
+#strip{display:flex;overflow:auto;gap:8px;padding-bottom:10px}
+#strip button{padding:3px;flex:none;line-height:0}
+#strip img{width:84px;height:60px;object-fit:cover;border-radius:6px}
+h1{font:normal clamp(29px,3vw,43px)/1.08 Georgia;letter-spacing:-1px;margin:20px 0 12px}
+p{margin:8px 0 16px}
+.pair{margin:18px 0;gap:16px}
+.sample{flex:1;min-width:0}
+canvas{width:100%;height:78px;object-fit:cover;border-radius:8px;display:block}
+.sample div{display:flex;align-items:center;gap:7px;font-size:14px;margin-top:6px}
+i{width:16px;height:16px;border-radius:50%;border:1px solid #0002}
+aside{margin-top:18px;padding:16px;background:#e4ecdf;border-radius:10px}
+aside p{margin-bottom:0}
+summary{cursor:pointer}details{color:#47554a;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:820px){article{grid-template-columns:minmax(0,1fr)}section{min-width:0}#stage{min-height:145px}
+#mainPhoto{max-height:46vh}main{padding:14px}header strong{font-size:24px}nav{gap:6px}button{padding:8px 11px}}
+</style>
+<main>
+<header><strong>Photo study</strong><nav><button id="prev" aria-label="Previous photo">←</button><small id="position"></small><button id="next" aria-label="Next photo">→</button></nav></header>
+<article>
+<section>
+<div id="stage"><div id="frame"><img id="mainPhoto" alt="Selected photograph"><span class="mark" data-label="A"></span><span class="mark" data-label="B"></span></div></div>
+<div class="tools"><small id="name"></small><button id="toggle">Hide marks</button></div>
+<div id="strip"></div>
+</section>
+<section aria-live="polite">
+<nav><button id="color">Color</button><button id="tone">Light</button></nav>
+<h1 id="title"></h1>
+<p id="effect"></p>
+<div id="evidence">
+<div class="pair">
+<div class="sample"><canvas width="160" height="80"></canvas><div><i></i><span></span></div></div>
+<div class="sample"><canvas width="160" height="80"></canvas><div><i></i><span></span></div></div>
+</div>
+<details><summary>How it was measured</summary><p id="numbers"></p></details>
+<aside><b>Try it with your phone</b><p id="exercise"></p></aside>
+</div>
+</section></article>
+<small>Local research preview · Automatic measurements of the rendered photo</small>
+</main>
+<script>
+const rows = /*DATA*/[]
+const get = id => document.getElementById(id)
+const image = get('mainPhoto')
+const marks = document.querySelectorAll('.mark')
+const samples = document.querySelectorAll('.sample')
+const available = (row, kind) => row[kind]?.status === 'candidate'
+let index = Math.max(0,rows.findIndex(row => available(row,'color')))
+let kind
+let visible = true
+function draw(){
+  const row=rows[index]
+  const result=row[kind]
+  for (const key of ['color','tone']){
+    get(key).hidden=!available(row,key)
+    get(key).setAttribute('aria-pressed',key===kind)
+  }
+  const supported=available(row,kind)
+  get('toggle').hidden=get('evidence').hidden=!supported
+  marks.forEach(mark => mark.hidden=!supported || !visible)
+  if (!supported){
+    get('title').textContent=row.error ? 'Image unavailable' : 'No stable comparison'
+    get('effect').textContent=row.error || 'This photo did not yield a stable pair of areas for either comparison.'
+    return
+  }
+  const color=kind==='color'
+  get('title').textContent=color ? 'A red accent against green' : 'Bright and dark areas'
+  get('effect').textContent=color ?
+    'Compare the red in A with the greener tones in B. That color difference can make a small detail easier to spot. Hide the marks and see where your eye goes.' :
+    'A is brighter than B. A change in brightness can separate nearby shapes, even when their colors are similar. Hide the marks and trace the shapes you see.'
+  get('exercise').textContent=color ?
+    'Find a small red object near leaves. Take one photo with the leaves behind it and another against a reddish background. Which makes the object easier to find?' :
+    'Place an object beside a window. Take one photo against a dark background, then another against a bright one. Compare how easily you can trace the outline.'
+  get('numbers').textContent=color ?
+    'Median sRGB values for the marked pixels are '+result.areas.map((a,i)=>(i?'B ':'A ')+a.rgb.join(', ')).join(' and ')+'. The red channel leads in A and the green channel leads in B.' :
+    'Median relative luminance on a 0–1 scale is '+result.areas[0].luminance.toFixed(4)+' in A and '+result.areas[1].luminance.toFixed(4)+' in B. These describe the rendered pixels.'
+  if(!image.complete || !image.naturalWidth) return
+  const [width,height]=row.dimensions
+  result.areas.forEach((area,i)=>{
+    const [x,y,right,bottom]=area.rect
+    const mark=marks[i]
+    mark.classList.toggle('low',y/height*image.height<30)
+    Object.assign(mark.style,{left:100*x/width+'%',top:100*y/height+'%',width:100*(right-x)/width+'%',height:100*(bottom-y)/height+'%'})
+    const sample=samples[i], canvas=sample.querySelector('canvas')
+    const ctx=canvas.getContext('2d')
+    const side=bottom-y
+    const scale=Math.min(80/(3*side),160/(right-x))
+    const cx=(x+right)/2, cy=(y+bottom)/2
+    ctx.fillStyle='#202c26'
+    ctx.fillRect(0,0,160,80)
+    ctx.drawImage(image,80-cx*scale,40-cy*scale,width*scale,height*scale)
+    ctx.strokeStyle='white'
+    ctx.strokeRect(80-side*scale/2,40-side*scale/2,side*scale,side*scale)
+    sample.querySelector('i').style.background='rgb('+area.rgb.join(',')+')'
+    sample.querySelector('span').textContent=(i?'B · ':'A · ')+(color?(i?'Greener':'Redder'):(i?'Darker':'Brighter'))
+  })
+}
+function select(n){
+  index=(n+rows.length)%rows.length
+  const row=rows[index]
+  kind=available(row,'color')?'color':'tone'
+  get('position').textContent=(index+1)+' / '+rows.length
+  get('name').textContent=row.name
+  image.hidden=!row.image
+  if(row.image)image.src=row.image
+  const items=get('strip').children
+  for(let i=0;i<items.length;i++) items[i].setAttribute('aria-pressed',i===index)
+  get('strip').scrollLeft=items[index].offsetLeft-items[0].offsetLeft-get('strip').clientWidth/2+45
+  get('numbers').parentElement.open=false
+  draw()
+}
+rows.forEach((row,i)=>{
+  const button=document.createElement('button')
+  if(row.image){
+    const thumb=document.createElement('img')
+    thumb.src=row.image
+    thumb.alt=row.name
+    button.appendChild(thumb)
+  } else button.textContent=row.name
+  button.onclick=()=>select(i)
+  get('strip').appendChild(button)
+})
+image.onload=draw
+get('toggle').onclick=()=>{
+  visible=!visible
+  get('toggle').textContent=visible?'Hide marks':'Show marks'
+  draw()
+}
+get('next').onclick=()=>select(index+1)
+get('prev').onclick=()=>select(index-1)
+for(const key of ['color','tone'])get(key).onclick=()=>{kind=key;draw()}
+if(rows.length)select(index)
+</script>
+</html>

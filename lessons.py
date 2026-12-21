@@ -1,0 +1,132 @@
+"""Research preview of automatic local comparisons on upright SDR photographs."""
+import argparse
+import json
+from pathlib import Path
+from itertools import product
+
+import numpy as np
+
+from photo_probe import InvalidImage, patch, render, tone
+from subject_inputs import photos
+
+
+def grid(size):
+    width, height = size
+    pitch = min(width, height) / 18
+    side = max(3, int(pitch))
+    def starts(length):
+        count = int(length / max(3, pitch) + 1e-8)
+        return np.clip(np.rint(np.arange(count)*max(3, pitch)).astype(int), 1, length-side-1)
+    return starts(width), starts(height), side
+
+
+def neighborhoods(array, layout):
+    """Keep cell positions proportional even when the pitch is fractional."""
+    xs, ys, side = layout
+    windows = np.lib.stride_tricks.sliding_window_view(array, (side, side))
+    return windows[ys[:, None], xs]
+
+
+def nearby_pair(first, second, combine, offsets=(-2, 0, 2)):
+    # Two cell widths between centers leaves room to move each mark independently.
+    best = 0
+    pair = None
+    for dy, dx in product(offsets, repeat=2):
+        if dx == dy == 0:
+            continue
+        rows, cols = first.shape
+        top, left = max(0, -dy), max(0, -dx)
+        bottom, right = min(rows, rows-dy), min(cols, cols-dx)
+        if bottom <= top or right <= left:
+            continue
+        a = first[top:bottom, left:right]
+        b = second[top+dy:bottom+dy, left+dx:right+dx]
+        scores = combine(a, b)
+        index = np.argmax(scores)
+        if scores.flat[index] > best:
+            best = scores.flat[index]
+            row, col = np.unravel_index(index, scores.shape)
+            y, x = int(row)+top, int(col)+left
+            pair = [(x, y), (x+dx, y+dy)]
+    return pair
+
+
+def area(rgb, y, point, layout):
+    xs, ys, side = layout
+    left, top = int(xs[point[0]]), int(ys[point[1]])
+    rect = [left, top, left+side, top+side]
+    swatch = np.median(patch(rgb, rect), axis=(0, 1))
+    return dict(rect=rect, rgb=np.rint(swatch).astype(int).tolist(),
+                luminance=float(np.median(patch(y, rect))))
+
+
+def shifted_medians(plane, rect):
+    x, y, right, bottom = rect
+    return [float(np.median(plane[y+j:bottom+j, x+i:right+i]))
+            for i, j in product((-1, 0, 1), repeat=2)]
+
+
+def analyze(image, y):
+    rgb = np.asarray(image)
+    result = {key: dict(status="withheld", reason="no_stable_pair") for key in ("color", "tone")}
+    if min(image.size) < 18:
+        return result
+    layout = grid(image.size)
+    cells = neighborhoods(y, layout)
+    low, high = np.quantile(cells, [.25, .75], axis=(2, 3))
+    pair = nearby_pair(low, high, np.subtract)
+    if pair:
+        a, b = [area(rgb, y, point, layout) for point in pair]
+        margin = min(shifted_medians(y, a["rect"])) - max(shifted_medians(y, b["rect"]))
+        if margin > 1e-6:
+            values = tone(y, dict(subject=a["rect"], background=b["rect"]), [0, 0, *image.size])
+            result["tone"] = dict(status="candidate", areas=[a, b],
+                                  difference=values["difference"], minimum_shifted_difference=margin)
+
+    red, green, blue = np.moveaxis(rgb.astype(np.int16), 2, 0)
+    # Trial rule for a saturated red accent against a greener detail.
+    planes = [red-2*np.maximum(green, blue), green-np.maximum(red, blue)]
+    strengths = [np.quantile(neighborhoods(plane, layout), .25, axis=(2, 3)) for plane in planes]
+    pair = nearby_pair(*strengths, lambda a, b: np.maximum(a, 0)*np.maximum(b, 0),
+                       offsets=(-4, -3, -2, 0, 2, 3, 4))
+    if pair:
+        areas = [area(rgb, y, point, layout) for point in pair]
+        leads = [min(shifted_medians(plane, region["rect"]))
+                 for plane, region in zip(planes, areas, strict=True)]
+        if min(leads) > 0:
+            result["color"] = dict(status="candidate", areas=areas, minimum_shifted_color_scores=leads)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("images", nargs="*", type=Path, help="Local SDR photo paths")
+    parser.add_argument("--out", default=Path("results/lessons"), type=Path)
+    args = parser.parse_args()
+    paths = args.images or [Path("results/commons") / (key + ".png") for key in photos()]
+    args.out.mkdir(parents=True, exist_ok=True)
+    outputs = {args.out / f"photo-{i+1}.png" for i in range(len(paths))}
+    outputs.update([args.out / "index.html", args.out / "measurements.json"])
+    if {p.resolve() for p in paths} & {p.resolve() for p in outputs}:
+        parser.error("Choose a separate output directory for these inputs")
+    rows = []
+    for i, path in enumerate(paths):
+        row = dict(name=path.name, rendering=[], released=False)
+        try:
+            image, y = render(path, row)
+        except (InvalidImage, OSError, ValueError) as error:
+            row["error"] = str(error)
+        else:
+            row.update(analyze(image, y))
+            row["image"] = f"photo-{i+1}.png"
+            image.save(args.out / row["image"])
+        rows.append(row)
+    data = json.dumps(rows, indent=2)
+    (args.out / "measurements.json").write_text(data, encoding="utf-8")
+    template = Path(__file__).with_name("lesson_preview.html").read_text(encoding="utf-8")
+    page = template.replace("/*DATA*/[]", data.replace("<", r"\u003c"))
+    (args.out / "index.html").write_text(page, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
