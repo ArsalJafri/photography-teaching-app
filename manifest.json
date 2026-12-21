@@ -1,0 +1,103 @@
+{
+  "variants": [
+    {
+      "id": "source",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/cycling/Cycling.jpg",
+      "regions": {
+        "subject": [
+          852,
+          1423,
+          907,
+          1496
+        ],
+        "background": [
+          1700,
+          2085,
+          1800,
+          2158
+        ]
+      }
+    },
+    {
+      "id": "source-wide",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/cycling/Cycling.jpg",
+      "regions": {
+        "subject": [
+          852,
+          1423,
+          907,
+          1496
+        ],
+        "background": [
+          1655,
+          2054,
+          1963,
+          2221
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/cycling/Cycling_export.jpg",
+      "regions": {
+        "subject": [
+          188,
+          314,
+          200,
+          330
+        ],
+        "background": [
+          375,
+          460,
+          397,
+          476
+        ]
+      }
+    },
+    {
+      "id": "export-wide",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/cycling/Cycling_export.jpg",
+      "regions": {
+        "subject": [
+          188,
+          314,
+          200,
+          330
+        ],
+        "background": [
+          365,
+          453,
+          433,
+          490
+        ]
+      }
+    },
+    {
+      "id": "photographer",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/instagram-screenshots/rule-of-thirds-photographer-scene.webp",
+      "crop": [
+        0,
+        436,
+        707,
+        966
+      ],
+      "anchor": [
+        472,
+        694
+      ]
+    },
+    {
+      "id": "grid-only",
+      "path": "fixtures/Photography_Teaching_App_Test_Images/instagram-screenshots/rule-of-thirds-grid-only.png",
+      "crop": [
+        0,
+        814,
+        1320,
+        1804
+      ],
+      "anchor": {
+        "status": "absent"
+      }
+    }
+  ]
+}
