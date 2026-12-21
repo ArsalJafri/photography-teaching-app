@@ -6,7 +6,7 @@ from itertools import product
 
 import numpy as np
 
-from photo_probe import InvalidImage, patch, render, tone
+from photo_probe import InvalidImage, composition, patch, render, tone
 from subject_inputs import photos
 
 
@@ -98,6 +98,48 @@ def analyze(image, y):
     return result
 
 
+def framing_demo(dimensions, color):
+    """Pan a constant-size crop around an observed red detail, never an inferred subject."""
+    if color["status"] != "candidate":
+        return {"status": "withheld", "reason": "no_red_anchor"}
+    width, height = dimensions
+    left, top, right, bottom = color["areas"][0]["rect"]
+    x = (left + right) // 2
+    # Leave the same amount of zoom in both views and keep both crops in bounds.
+    span = int(min(width * .55, 2 * min(x, width - x)) // 6) * 6
+    if span < 3 * (right - left):
+        return {"status": "withheld", "reason": "insufficient_margin"}
+    ending = span * 2 // 3 if x >= width / 2 else span // 3
+    y = (top + bottom) // 2
+    crop_height = min(height, max(span, 2 * (bottom - top)))
+    y0 = min(max(0, y - crop_height // 2), height - crop_height)
+    crops = [[x - offset, y0, x - offset + span, y0 + crop_height]
+             for offset in (span // 2, ending)]
+    return dict(status="candidate", simulated=True, anchor=[x, y], crops=crops,
+                positions=[composition([x, y], rect) for rect in crops])
+
+
+def crossing_accent(image, demo):
+    """Look for a red run across the original cut, clear of the new edge."""
+    first, last = demo["crops"]
+    entering_left = last[0] < first[0]
+    old_edge, new_edge = (first[0], last[0]) if entering_left else (first[2], last[2])
+    if abs(old_edge - new_edge) < 4:
+        return {}
+    strip = np.asarray(image.crop((old_edge-2, first[1], old_edge+2, first[3])), dtype=np.int16)
+    red, green, blue = np.moveaxis(strip, 2, 0)
+    rows = np.flatnonzero((red > 2*np.maximum(green, blue)).all(axis=1))
+    if not rows.size:
+        return {}
+    runs = np.split(rows, np.flatnonzero(np.diff(rows) > 1)+1)
+    run = max(runs, key=len)
+    if len(run) < 3:
+        return {}
+    y0 = first[1]+int(run[0])
+    y1 = first[1]+int(run[-1])+1
+    return dict(crossing=[old_edge-2, y0, old_edge+2, y1], added_width=abs(old_edge-new_edge))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("images", nargs="*", type=Path, help="Local SDR photo paths")
@@ -118,6 +160,9 @@ def main():
             row["error"] = str(error)
         else:
             row.update(analyze(image, y))
+            row["framing"] = framing_demo(image.size, row["color"])
+            if row["framing"]["status"] == "candidate":
+                row["framing"].update(crossing_accent(image, row["framing"]))
             row["image"] = f"photo-{i+1}.png"
             image.save(args.out / row["image"])
         rows.append(row)

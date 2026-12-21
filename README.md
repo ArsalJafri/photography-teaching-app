@@ -66,3 +66,5 @@ After scoring the blind subject export, run `python subject_review.py`. Open `re
 Run `python lessons.py` after preparing the Commons images and open `results/lessons/index.html`. Run `python lesson_stability.py` for simulated JPEG quality 85 and half-size checks on this set. The output includes `measurements.json` and `stability.json`. For other local SDR photos, pass paths and a new output directory, for example `python lessons.py sample.jpg --out results/sample`.
 
 This research preview locates brightness and red/green relationships using pixels alone. Comparisons are local to the marked patches. The trial rules describe neither subject identity nor photographic intent. Keep images and generated pages local. Source credits are in `commons.json`.
+
+The preview animates two equal-scale alternate crops around a measured red accent when both fit. Color and light controls simulate grayscale and reduced display contrast. Drag the slider to compare, use Original for the full input, or reveal the guide to inspect the sampled locations. Reduced-motion preferences disable autoplay.

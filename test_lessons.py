@@ -72,3 +72,36 @@ def test_selection_and_measurement_are_independent():
     assert transferred("tone", first, None, y, (2, 2))
     assert not corresponding(first, {"status": "withheld"}, (2, 2))
     assert not transferred("tone", first, None, 1-y, (2, 2))
+
+
+def test_framing_demo_preserves_scale_on_both_sides():
+    from lessons import framing_demo
+
+    for x, third in [(250, "left"), (740, "right")]:
+        red = dict(status="candidate", areas=[dict(rect=[x-5, 80, x+5, 90])])
+        demo = framing_demo((1000, 250), red)
+        first, last = demo["positions"]
+        assert first["u"] == .5
+        assert last["distance"] == 0 and last["nearest"] == [third]
+        assert len({(r-l, b-t) for l,t,r,b in demo["crops"]}) == 1
+        for l,t,r,b in demo["crops"]:
+            assert 0 <= l < x < r <= 1000 and 0 <= t < b <= 250
+
+
+def test_framing_needs_room_and_an_anchor():
+    from lessons import framing_demo
+
+    assert framing_demo((100, 100), {"status":"withheld"})["status"] == "withheld"
+    edge = dict(status="candidate", areas=[dict(rect=[0, 20, 12, 32])])
+    assert framing_demo((100, 100), edge)["status"] == "withheld"
+
+
+def test_repeated_red_must_cross_the_centered_crop_boundary():
+    from lessons import crossing_accent
+
+    image = Image.new("RGB", (200, 80), "gray")
+    demo = {"crops": [[40, 0, 160, 80], [20, 0, 140, 80]]}
+    image.paste("red", (40, 35, 48, 40))
+    assert crossing_accent(image, demo) == {}
+    image.paste("red", (32, 35, 40, 40))
+    assert crossing_accent(image, demo)["crossing"] == [38, 35, 42, 40]
