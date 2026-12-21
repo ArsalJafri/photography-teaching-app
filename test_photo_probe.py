@@ -122,3 +122,11 @@ def test_hdr_png(tmp_path):
     result, preview = analyze({"id": "hdr", "path": path.name}, tmp_path)
     assert result["reason"] == "hdr_input"
     assert preview is None
+
+
+def test_grayscale_with_rgb_profile(tmp_path):
+    image = Image.new("L", (2, 1), 128)
+    image.info["icc_profile"] = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    result = check(tmp_path, image, regions=pair())
+    assert result["status"] == "ok"
+    assert result["tone"]["subject_y"] == pytest.approx(.2158605, abs=1e-6)

@@ -60,11 +60,16 @@ def render(path, result):
         profile = image.info["icc_profile"]
         if not profile:
             raise InvalidImage("broken_profile")
-        color = image if image.mode in ("CMYK", "L") else image.convert("RGB")
-        if image.mode == "LA":
-            color = image.getchannel("L")
         try:
-            rgb = ImageCms.profileToProfile(color, io.BytesIO(profile),
+            source_profile = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+            space = source_profile.profile.xcolor_space.strip()
+            if space == "RGB" and image.mode != "CMYK":
+                color = image.convert("RGB")
+            elif space == "GRAY" and image.mode in ("L", "LA"):
+                color = image.getchannel("L")
+            else:
+                color = image
+            rgb = ImageCms.profileToProfile(color, source_profile,
                                            ImageCms.createProfile("sRGB"), outputMode="RGB")
         except (ImageCms.PyCMSError, OSError, ValueError) as exc:
             raise InvalidImage("broken_profile") from exc
