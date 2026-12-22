@@ -201,7 +201,8 @@ def leading_lines(image):
     if not 16 <= depth <= 58:
         return None
     gray = image.convert("L").resize((320, h)).filter(ImageFilter.GaussianBlur(.7))
-    strip = np.asarray(gray, dtype=float)[:-depth-1:-1]
+    bottom_up = np.asarray(gray, dtype=float)[::-1]
+    strip = bottom_up[:depth]
     # Wider contrast tests support on soft borders. A shorter baseline
     # helps center the line on the edge when ranking supported candidates.
     gradient = strip[:, 8:] - strip[:, :-8]
@@ -220,9 +221,9 @@ def leading_lines(image):
             return None
         scores = np.where(valid, (contrast + sign * fine[rows, cols]).mean(axis=-1), -np.inf)
         best = np.unravel_index(scores.argmax(), scores.shape)
-        edges.append((x[best], float((contrast[best] > 24).mean())))
+        edges.append(x[best])
 
-    (left, ls), (right, rs) = edges
+    left, right = edges
     gap = right - left
     if gap[0] < 50 or not 10 <= gap[-1] <= .65 * gap[0]:
         return None
@@ -233,12 +234,38 @@ def leading_lines(image):
     if (interior > outside + 12).mean() < .8:
         return None
 
-    def segment(edge):
-        return [[round((edge[k]+.5)*width/320, 2), round((h-rows[k]-.5)*height/h, 2)]
-                for k in (0, -1)]
+    # The lower strip seeds the two directions. Follow them until the
+    # narrowing interior loses support or the two samples would overlap.
+    end = depth - 1
+    slopes = (np.array([left[-1], right[-1]]) - [left[0], right[0]]) / end
+    origin = np.array([left[0], right[0]])
+    hits = np.array([(gradient[rows, left-4] > 24).sum(),
+                     (gradient[rows, right-4] < -24).sum()])
+    confirmed = hits.copy()
+    for k in range(depth, h):
+        a, b = np.rint(origin + slopes*k).astype(int)
+        radius = min(4, (b-a)//2)
+        if radius < 2:
+            break
+        row = bottom_up[k]
+        bright = row[(a+b)//2] > max(row[a-radius], row[b+radius]) + 12
+        supported = np.array([row[a+radius]-row[a-radius],
+                              row[b-radius]-row[b+radius]]) > 24
+        # Bridge only a short interruption with fresh evidence on both sides.
+        hits += supported
+        if bright and supported.all():
+            end = k
+            confirmed = hits.copy()
+        elif k-end > 2:
+            break
 
-    return dict(status="candidate", kind="leading", path=segment(left),
-                contours=dict(right=segment(right)), support=[ls, rs])
+    def segment(x, slope):
+        return [[round(float((x+slope*k+.5)*width/320), 2), round((h-k-.5)*height/h, 2)]
+                for k in (0, end)]
+
+    return dict(status="candidate", kind="leading", path=segment(left[0], slopes[0]),
+                contours=dict(right=segment(right[0], slopes[1])),
+                support=(confirmed/(end+1)).tolist())
 
 
 def symmetry(image):

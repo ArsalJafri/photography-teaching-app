@@ -183,3 +183,21 @@ def test_symmetry_axis_and_matched_segments_move_together():
             assert abs(abs(x-center-side*96)-10) <= 2
             assert abs(y-40) <= 6 and abs(bottom-248) <= 6
         assert compare(image, result, "mirror", ImageOps.mirror(image))["max_pixels"] <= 2
+
+
+def test_leading_lines_continue_to_visible_end_and_stop_at_obstruction():
+    from traces import leading_lines
+
+    image = corridor()
+    full = leading_lines(image)
+    assert abs(full["path"][-1][1] - 150) <= 2
+    assert full["contours"]["right"][-1][0] > full["path"][-1][0]
+    # A short occlusion is followed by the same visible borders.
+    draw = ImageDraw.Draw(image)
+    draw.line((0, 168, 319, 168), fill="gray")
+    assert leading_lines(image)["path"] == full["path"]
+    # A closed end must not be extended to an imaginary meeting point.
+    draw.rectangle((0, 0, 319, 160), fill="gray")
+    cut = leading_lines(image)
+    assert abs(cut["path"][-1][1] - 161) <= 2
+    assert all(0 <= value <= 1 for value in cut["support"])

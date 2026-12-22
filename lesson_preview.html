@@ -407,12 +407,12 @@ function lesson(key){
   } else if(key==='trace' && demo.kind==='leading'){
     const [left,right]=tracePaths(demo)
     const near=right[0][0]-left[0][0], far=right[1][0]-left[1][0]
-    get('cue').innerHTML='Follow <em>both edges.</em>'
+    get('cue').innerHTML='Start at <em>the bottom.</em>'
     title='Where does <em>your eye go?</em>'
-    watch='Start at the bottom of the bright strip. By the time the white lines stop, the gap between them has narrowed by '+Math.round(100*(1-far/near))+'%.'
+    watch='Follow the two white lines up from the bottom. The gap between them narrows by '+Math.round(100*(1-far/near))+'%.'
     takeaway='These edges act as leading lines. As they draw closer together, they can pull your gaze deeper into the picture. Tap Original and see where you look next.'
     exercise='Stand on a footpath and frame both edges at the bottom of your screen. Move sideways until they lead toward a person or a tree. Compare the two views.'
-    numbers='The gap changes from '+Math.round(near)+' to '+Math.round(far)+' pixels. The inside was brighter along '+Math.round(100*demo.support[0])+'% of the sampled rows on the left and '+Math.round(100*demo.support[1])+'% on the right. The lines stop at the end of the measured section.'
+    numbers='The gap changes from '+Math.round(near)+' to '+Math.round(far)+' pixels. The inside was brighter along '+Math.round(100*demo.support[0])+'% of the sampled rows on the left and '+Math.round(100*demo.support[1])+'% on the right. Each line follows the direction measured near the bottom. Short gaps in the edge can be bridged when both sides reappear.'
     get('from').textContent='Photo'
     get('to').textContent='Both lines'
   } else if(key==='trace'){
