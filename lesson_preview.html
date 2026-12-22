@@ -96,8 +96,8 @@ details p{font-size:13px;margin:8px 0}
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
 <div class="ends"><button id="from"></button><button id="muted" hidden></button><button id="to"></button></div></div></div>
 <div id="timing" role="group" aria-label="Draw lines" hidden>
-<button id="sequential" aria-pressed="true">One at a time</button>
-<button id="together" aria-pressed="false">All at once</button>
+<button id="sequential" aria-pressed="false">One at a time</button>
+<button id="together" aria-pressed="true">All at once</button>
 </div>
 </section>
 <section id="lesson" aria-live="polite">
@@ -125,7 +125,7 @@ let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
-let together=false
+let together=get('together').getAttribute('aria-pressed')==='true'
 const stops=[0,333,667,1000]
 function tracePosition(t){
   const tick=Math.round(t*1000)
