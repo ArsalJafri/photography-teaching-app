@@ -31,7 +31,15 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 #window{background:#080909;position:absolute;overflow:hidden;top:50%;left:50%;transform:translate(-50%,-50%)}
 #photo,#detail{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
 #ink,#focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#guide{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(white 55%,transparent 55%) 0 0 / 1px 9px;filter:drop-shadow(0 1px 2px #000)}
+#guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #0009)}
+#guide path{stroke:white;stroke-width:1;vector-effect:non-scaling-stroke;opacity:.68}
+#guide[data-target=left] .left,#guide[data-target=right] .right{opacity:1;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){
+ #guide path{animation:grid-down .65s ease-out}
+ #guide path:nth-child(n+3){animation-name:grid-across}
+ @keyframes grid-down{from{transform:scaleY(0)}}
+ @keyframes grid-across{from{transform:scaleX(0)}}
+}
 #state{color:var(--paper);font-size:13px}
 .bar{padding:14px 0 12px;gap:8px}
 .options{gap:14px;font-size:13px;color:var(--muted)}
@@ -90,8 +98,11 @@ details p{font-size:13px;margin:8px 0}
 </header>
 <article>
 <section id="media">
-<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><div id="focus" hidden><img id="detail" alt=""></div><canvas id="ink" hidden></canvas><div id="guide" hidden></div></div></div>
-<div class="bar"><span id="state"></span><div class="options"><button id="marks">Show guide</button><button id="original">Original</button></div></div>
+<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><div id="focus" hidden><img id="detail" alt=""></div><canvas id="ink" hidden></canvas><svg id="guide" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true" hidden>
+<path class="left" d="M1 0V3"/><path class="right" d="M2 0V3"/>
+<path d="M0 1H3"/><path d="M0 2H3"/>
+</svg></div></div>
+<div class="bar"><span id="state"></span><div class="options"><button id="grid" hidden>Hide grid</button><button id="marks">Show guide</button><button id="original">Original</button></div></div>
 <div class="controls"><button id="play" aria-label="Play comparison">▶</button>
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
 <div class="ends"><button id="from"></button><button id="muted" hidden></button><button id="to"></button></div></div></div>
@@ -130,6 +141,7 @@ let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
+let gridVisible=true
 let together=get('together').getAttribute('aria-pressed')==='true'
 function tracePaths(demo){
   if(demo.kind==='symmetry')return [demo.path,demo.contours.left,demo.contours.right]
@@ -264,7 +276,7 @@ function render(){
   detail.style.height=image.style.height
   detail.style.transform=image.style.transform
   const tracing=mode==='trace'
-  reveal(framing||!playing||t===1)
+  reveal(!playing || (framing && direction===-1 ? t===0 : t===1))
   ink.hidden=!tracing||original
   if(!ink.hidden)drawTrace(demo,scale,t)
   const studying=color||mode==='tone'
@@ -284,14 +296,16 @@ function render(){
   }
   image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?'Red · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
   get('marks').setAttribute('aria-pressed',showMarks && !original)
-  get('marks').textContent=tracing?(showMarks&&!original?'With photo':'Outline'):framing?(showMarks&&!original?'Hide guide':'Show guide'):(showMarks&&!original?'Exit focus':'Focus areas')
-  get('guide').hidden=!showMarks||!framing||original
-  if(framing) get('guide').style.left=demo.positions[1].u*100+'%'
+  get('marks').textContent=tracing?(showMarks&&!original?'With photo':'Outline'):framing?(showMarks&&!original?'Exit focus':'Focus'):(showMarks&&!original?'Exit focus':'Focus areas')
+  get('guide').toggleAttribute('hidden',!framing||!gridVisible||original)
+  get('grid').hidden=!framing||original
+  get('grid').setAttribute('aria-pressed',gridVisible)
+  get('grid').textContent=gridVisible?'Hide grid':'Show grid'
 
 }
 function pause(){
@@ -334,7 +348,7 @@ function play(){
   get('play').setAttribute('aria-label','Pause comparison')
   const begin=performance.now()
   const end=direction===1?1000:0
-  const delay=start===0?(mode==='framing'?350:800):0
+  const delay=start===0?800:0
   const duration=(mode==='trace'?3800*count:mode==='framing'?2600:4600)*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
@@ -350,6 +364,7 @@ function lesson(key){
   pause()
   direction=1
   mode=key
+  gridVisible=true
   get('timing').hidden=key!=='trace'||!rows[index].trace.contours
   original=false
   showMarks=false
@@ -427,16 +442,18 @@ function lesson(key){
   } else if(framing){
     const right=demo.positions[1].nearest[0]==='right'
     const edge=right?'left':'right'
+    get('guide').dataset.target=right?'right':'left'
+    get('cue').innerHTML='Follow <em>the red detail.</em>'
     const share=demo.crops[0][2]-demo.crops[0][0]
     title='What changes at <em>the edge?</em>'
-    watch='Follow the red detail as the frame slides. Then replay it and watch the '+edge+' edge instead.'
+    watch='The grid divides the picture into thirds. Follow the red detail from the center to the brighter vertical line. Then watch the '+edge+' edge instead.'
     takeaway='Moving the detail one sixth of the frame gives it twice as much space on its '+edge+' as on the other side. Look at what enters that space and what drops out.'
     if(demo.crossing){
       title='The crop changes <em>the rhythm.</em>'
-      watch='Watch the '+edge+' edge. The centered crop slices through another red detail. Slide toward the '+(right?'right':'left')+' third to bring more of it into view.'
+      watch='Follow the red detail to the '+(right?'right':'left')+' third. Watch the '+edge+' edge as another patch of red comes into view.'
       takeaway='The main accent stays the same size. Moving it just a sixth of the frame gives the repeated color room to lead your eye across the scene.'
     }
-    exercise='Frame one detail, then check all four edges. If you’ve cut through something that echoes its color or shape, shift your phone to include it fully. Compare the two shots.'
+    exercise='Turn on your camera grid. Take one shot with a detail in the center and another with it on a vertical grid line. Which new details appear at the edges?'
     numbers='Both simulated crops are '+share+' pixels wide. The red patch moves from 50% to '+(right?'66.7':'33.3')+'% across. The original photo stays available for comparison.'
     get('from').textContent='Centered'
     get('to').textContent=right?'Right third':'Left third'
@@ -460,7 +477,7 @@ function lesson(key){
     get('to').textContent=color?'Full color':'Original contrast'
   }
   const techniques={arch:'Frame within a frame',layer:'Foreground',leading:'Leading lines',symmetry:'Symmetry'}
-  get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
+  get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:framing?'Composition · Rule of thirds':color?'Color · Separation':'Light · Contrast'
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway
@@ -469,7 +486,7 @@ function lesson(key){
   render()
   if(!reduced.matches){
     if(image.complete && image.naturalWidth)play()
-    else if(!framing)reveal(false)
+    else reveal(false)
   }
 }
 function select(n){
@@ -514,6 +531,7 @@ for(const id of ['sequential','together']){
   }
 }
 get('muted').onclick=()=>seek(250)
+get('grid').onclick=()=>{gridVisible=!gridVisible;render()}
 get('marks').onclick=()=>{
   if(mode==='color'||mode==='tone')pause()
   showMarks=original||!showMarks
