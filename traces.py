@@ -193,6 +193,54 @@ def foreground(image):
                 detail_ratio=ratio, quarter_support=quarters.tolist())
 
 
+def leading_lines(image):
+    """Look for two straight, inward-facing edges of a bright lower corridor."""
+    width, height = image.size
+    h = round(320 * height / width)
+    depth = round(h * .12)
+    if not 16 <= depth <= 58:
+        return None
+    gray = image.convert("L").resize((320, h)).filter(ImageFilter.GaussianBlur(.7))
+    strip = np.asarray(gray, dtype=float)[:-depth-1:-1]
+    # Wider contrast tests support on soft borders. A shorter baseline
+    # helps center the line on the edge when ranking supported candidates.
+    gradient = strip[:, 8:] - strip[:, :-8]
+    fine = strip[:, 6:-2] - strip[:, 2:-6]
+    rows = np.arange(depth)
+    origins = np.arange(5, 315)
+    shifts = np.arange(round(depth * .25), round(depth * 2.5))
+    edges = []
+    for sign in (1, -1):
+        # Search from the bottom up. Each side needs consistent local contrast.
+        x = origins[:, None, None] + sign * np.rint(shifts[:, None] * rows / (depth-1)).astype(int)
+        cols = (x-4).clip(0, gradient.shape[1]-1)
+        contrast = sign * gradient[rows, cols]
+        valid = ((x >= 4) & (x < 316)).all(axis=-1) & ((contrast > 24).mean(axis=-1) >= .9)
+        if not valid.any():
+            return None
+        scores = np.where(valid, (contrast + sign * fine[rows, cols]).mean(axis=-1), -np.inf)
+        best = np.unravel_index(scores.argmax(), scores.shape)
+        edges.append((x[best], float((contrast[best] > 24).mean())))
+
+    (left, ls), (right, rs) = edges
+    gap = right - left
+    if gap[0] < 50 or not 10 <= gap[-1] <= .65 * gap[0]:
+        return None
+    # A pair of isolated strokes cannot establish a continuous bright interior.
+    sample_x = left[:, None] + np.rint(gap[:, None] * np.linspace(.2, .8, 7)).astype(int)
+    interior = np.median(strip[rows[:, None], sample_x], axis=1)
+    outside = np.maximum(strip[rows, left-4], strip[rows, right+4])
+    if (interior > outside + 12).mean() < .8:
+        return None
+
+    def segment(edge):
+        return [[round((edge[k]+.5)*width/320, 2), round((h-rows[k]-.5)*height/h, 2)]
+                for k in (0, -1)]
+
+    return dict(status="candidate", kind="leading", path=segment(left),
+                contours=dict(right=segment(right)), support=[ls, rs])
+
+
 def detect(image):
     if min(image.size) < 96:
         return dict(status="withheld", reason="small_frame")
@@ -204,6 +252,10 @@ def detect(image):
         sequence = extra_contours(image, layer["path"])
         if sequence:
             layer["contours"] = sequence
+    else:
+        leading = leading_lines(image)
+        if leading:
+            return leading
     return layer
 
 

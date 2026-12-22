@@ -119,15 +119,27 @@ const image=get('photo'), stage=get('stage'), viewport=get('window')
 const slider=get('progress')
 const modes=['trace','framing','color','tone']
 const available=(row,key)=>row[key]?.status==='candidate'
-rows.sort((a,b)=>Number(available(b,'trace'))-Number(available(a,'trace')))
+function lessonOrder(row){
+  if(!available(row,'trace'))return 2
+  return row.trace.kind==='leading'?1:0
+}
+rows.sort((a,b)=>lessonOrder(a)-lessonOrder(b))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
 let together=get('together').getAttribute('aria-pressed')==='true'
-const stops=[0,333,667,1000]
-function tracePosition(t){
+function tracePaths(demo){
+  if(demo.kind==='leading')return [demo.path,demo.contours.right]
+  if(demo.contours)return [demo.contours.span,demo.path,demo.contours.upper]
+  return [demo.path]
+}
+function traceStops(count){
+  return Array.from({length:count+1},(_,i)=>Math.round(i*1000/count))
+}
+function tracePosition(t,count){
+  const stops=traceStops(count)
   const tick=Math.round(t*1000)
   const step=stops.findIndex(stop=>stop>=tick)
   if(!step)return 0
@@ -144,9 +156,8 @@ function drawTrace(demo, scale, t){
   brush.setTransform(ink.width/width,0,0,ink.height/height,0,0)
   brush.clearRect(0,0,width,height)
   if(!t)return
-  const extra=demo.contours
-  const paths=extra?[extra.span,demo.path,extra.upper]:[demo.path]
-  const position=extra&&!together?tracePosition(t):t
+  const paths=tracePaths(demo)
+  const position=together?t:tracePosition(t,paths.length)
   paths.forEach((path,i)=>{
     const elapsed=together?t:position-i
     if(elapsed<=0)return
@@ -154,7 +165,7 @@ function drawTrace(demo, scale, t){
     const ramp=.15
     const edge=Math.min(progress,1-progress)
     const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
-    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind==='layer',width,dpi)
+    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind!=='arch',width,dpi)
   })
 }
 
@@ -216,10 +227,12 @@ function reveal(show){
   get('explanation').inert=!show
   get('prompt').hidden=show
 }
-function traceLabel(t){
-  if(t===1)return 'All 3 lines'
-  if(together)return 'All 3 · '+Math.round(t*100)+'%'
-  return 'Line '+Math.ceil(tracePosition(t))+' of 3'
+function traceLabel(demo,t){
+  const count=tracePaths(demo).length
+  const label=count===2?'Both lines':'All '+count+' lines'
+  if(t===1)return label
+  if(together)return label+' · '+Math.round(t*100)+'%'
+  return 'Line '+Math.ceil(tracePosition(t,count))+' of '+count
 }
 function render(){
   const row=rows[index]
@@ -267,7 +280,7 @@ function render(){
   }
   image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(t):'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
@@ -302,10 +315,10 @@ function play(){
     seek(current<250||current===1000?250:current<500?500:1000)
     return
   }
-  const sequence=mode==='trace' && rows[index].trace.contours && !together
+  const count=mode==='trace' && !together?tracePaths(rows[index].trace).length:1
   const start=Number(slider.value)
-  if(reduced.matches && sequence){
-    seek(stops.find(stop=>stop>start)??0)
+  if(reduced.matches && count>1){
+    seek(traceStops(count).find(stop=>stop>start)??0)
     return
   }
   if(start===0||mode!=='framing')direction=1
@@ -318,7 +331,7 @@ function play(){
   const begin=performance.now()
   const end=direction===1?1000:0
   const delay=start===0?(mode==='framing'?350:800):0
-  const duration=(mode==='trace'?3800*(sequence?3:1):mode==='framing'?2600:4600)*Math.abs(end-start)/1000
+  const duration=(mode==='trace'?3800*count:mode==='framing'?2600:4600)*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
     const progress=mode==='framing'?smooth(t):t
@@ -362,7 +375,18 @@ function lesson(key){
   get('cue').innerHTML=key==='trace'?'Follow <em>the line.</em>':color?'Where does <em>color return?</em>':'Watch <em>the light.</em>'
   stage.classList.toggle('wide',w/h>2)
   let title,watch,takeaway,exercise,numbers
-  if(key==='trace'){
+  if(key==='trace' && demo.kind==='leading'){
+    const [left,right]=tracePaths(demo)
+    const near=right[0][0]-left[0][0], far=right[1][0]-left[1][0]
+    get('cue').innerHTML='Follow <em>both edges.</em>'
+    title='Where does <em>your eye go?</em>'
+    watch='Start at the bottom of the bright strip. By the time the white lines stop, the gap between them has narrowed by '+Math.round(100*(1-far/near))+'%.'
+    takeaway='These edges act as leading lines. As they draw closer together, they can pull your gaze deeper into the picture. Tap Original and see where you look next.'
+    exercise='Stand on a footpath and frame both edges at the bottom of your screen. Move sideways until they lead toward a person or a tree. Compare the two views.'
+    numbers='The gap changes from '+Math.round(near)+' to '+Math.round(far)+' pixels. The inside was brighter along '+Math.round(100*demo.support[0])+'% of the sampled rows on the left and '+Math.round(100*demo.support[1])+'% on the right. The lines stop at the end of the measured section.'
+    get('from').textContent='Photo'
+    get('to').textContent='Both lines'
+  } else if(key==='trace'){
     const arch=demo.kind==='arch'
     title=arch?'A frame <em>inside the frame.</em>':'What gives this view <em>depth?</em>'
     const lowerShare=Math.round(100*(1-demo.path.reduce((sum,p)=>sum+p[1],0)/demo.path.length/h))
@@ -421,7 +445,7 @@ function lesson(key){
     get('from').textContent='Photo'
     get('to').textContent=color?'Full color':'Original contrast'
   }
-  get('label').textContent=key==='trace'?(demo.kind==='arch'?'Composition · Frame within a frame':'Composition · Foreground'):framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
+  get('label').textContent=key==='trace'?(demo.kind==='leading'?'Composition · Leading lines':demo.kind==='arch'?'Composition · Frame within a frame':'Composition · Foreground'):framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway

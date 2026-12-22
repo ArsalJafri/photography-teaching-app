@@ -117,3 +117,36 @@ def test_stair_edges_need_two_sides_and_a_landing():
     assert np.allclose(path[[0, -1]], [[79, 229], [301, 229]], atol=4)
     draw.rectangle((247, 160, 379, 229), fill=40)
     assert np.array_equal(stair_edges(image, arc, 100), arc)
+
+
+def corridor(center=160, slope=1, stripes=False, missing=False):
+    y, x = np.indices((200, 320))
+    half = 50 - slope * (199 - y)
+    inside = abs(x - center) <= half
+    if stripes:
+        inside &= abs(x - center) >= half - 6
+    if missing:
+        inside |= (x >= center) & (half > 0)
+    return Image.fromarray(np.where(inside, 205, 40).astype("uint8")).convert("RGB")
+
+
+def test_recognize_converging_edges_only_with_paired_support():
+    from traces import leading_lines
+    assert detect(corridor())["kind"] == "leading"
+    for control in (corridor(slope=0), corridor(slope=-1), corridor(stripes=True),
+                    corridor(missing=True), corridor().rotate(180)):
+        assert leading_lines(control) is None
+
+
+def test_measure_both_edges_off_center_and_after_mirroring():
+    from PIL import ImageOps
+    from trace_evaluation import compare
+    for center in (95, 215):
+        photo = corridor(center, .9)
+        result = detect(photo)
+        for side, path in [(-1, result["path"]), (1, result["contours"]["right"])]:
+            assert path[0][1] > path[-1][1]
+            for x, y in path:
+                assert abs(x - (center + .5 + side * (50 - .9 * (199.5-y)))) < 2
+        check = compare(photo, result, "mirror", ImageOps.mirror(photo))
+        assert check["max_pixels"] < 2

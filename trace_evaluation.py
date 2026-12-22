@@ -13,14 +13,21 @@ def compare(image, reference, name, variant):
     proposal = detect(variant)
     result = dict(simulation=name, proposal=proposal)
     if reference["status"] == "candidate" and reference["kind"] == proposal.get("kind"):
-        path = np.array(proposal["path"]) * np.array(image.size) / variant.size
+        def points(trace):
+            if trace["kind"] == "leading":
+                # Traverse up the left and down the right for mirror correspondence.
+                return np.array(trace["path"] + trace["contours"]["right"][::-1])
+            return np.array(trace["path"])
+
+        path = points(proposal) * np.array(image.size) / variant.size
+        expected = points(reference)
         if name == "mirror":
             path = path[::-1]
             path[:, 0] = image.width - path[:, 0]
-        if len(path) != len(reference["path"]):
+        if len(path) != len(expected):
             result["path_size_changed"] = True
             return result
-        distances = np.linalg.norm(path - reference["path"], axis=1)
+        distances = np.linalg.norm(path - expected, axis=1)
         result.update(median_pixels=float(np.median(distances)), max_pixels=float(max(distances)))
     return result
 
