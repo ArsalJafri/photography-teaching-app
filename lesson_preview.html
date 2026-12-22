@@ -119,41 +119,37 @@ const ink = get('ink')
 const brush = ink.getContext('2d')
 function drawTrace(demo, scale, t){
   const path=demo.path
-  const width=viewport.clientWidth, height=viewport.clientHeight
+  const {width,height}=viewport.getBoundingClientRect()
   const dpi=window.devicePixelRatio || 1
   if(ink.width!==Math.round(width*dpi) || ink.height!==Math.round(height*dpi)){
     ink.width=Math.round(width*dpi)
     ink.height=Math.round(height*dpi)
   }
-  brush.setTransform(dpi,0,0,dpi,0,0)
+  brush.setTransform(ink.width/width,0,0,ink.height/height,0,0)
   brush.clearRect(0,0,width,height)
   if(!t)return
-  const end=t*(path.length-1)
-  const i=Math.floor(end)
-  const a=path[i], b=path[Math.min(i+1,path.length-1)]
-  const x=(a[0]+(b[0]-a[0])*(end-i))*scale
-  const y=(a[1]+(b[1]-a[1])*(end-i))*scale
+  // Travel by distance without rounding off any measured corners.
+  const line=new Path2D()
+  line.moveTo(path[0][0]*scale,path[0][1]*scale)
+  let length=0
+  for(let i=1;i<path.length;i++){
+    const [x,y]=path[i], [px,py]=path[i-1]
+    length+=Math.hypot(x-px,y-py)*scale
+    line.lineTo(x*scale,y*scale)
+  }
   brush.save()
-  brush.beginPath()
-  brush.moveTo(path[0][0]*scale,path[0][1]*scale)
-  for(let j=1;j<=i;j++){
-    brush.lineTo(path[j][0]*scale,path[j][1]*scale)
-  }
-  brush.lineTo(x,y)
-  brush.strokeStyle='white'
+  if(t<1)brush.setLineDash([length*t,length])
   brush.lineJoin=brush.lineCap='round'
-  brush.lineWidth=width>500?2:1.5
-  brush.shadowColor='rgba(0,0,0,.88)'
-  brush.shadowBlur=4*dpi
-  brush.stroke()
-  if(t<1){
-    brush.beginPath()
-    brush.arc(x,y,3.3,0,2*Math.PI)
-    brush.fillStyle='white'
-    brush.shadowColor='white'
-    brush.shadowBlur=10*dpi
-    brush.fill()
-  }
+  const weight=Math.min(2,Math.max(1.6,width/280))
+  brush.lineWidth=weight+1.4
+  brush.strokeStyle='rgba(0,0,0,.36)'
+  brush.shadowColor='rgba(0,0,0,.65)'
+  brush.shadowBlur=2*dpi
+  brush.stroke(line)
+  brush.shadowBlur=0
+  brush.lineWidth=weight
+  brush.strokeStyle='white'
+  brush.stroke(line)
   brush.restore()
 }
 
@@ -253,7 +249,12 @@ function play(){
   const duration=(mode==='trace'?3800:2600)*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
-    slider.value=start+(end-start)*t*t*(3-2*t)
+    // Short acceleration and braking intervals keep the middle of the trace steady.
+    const ramp=.15
+    const edge=Math.min(t,1-t)
+    const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
+    const progress=mode==='trace'?(t<.5?distance:1-distance):t*t*(3-2*t)
+    slider.value=start+(end-start)*progress
     render()
     if(t<1)frame=requestAnimationFrame(step)
     else pause()
