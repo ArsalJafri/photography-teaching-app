@@ -241,6 +241,62 @@ def leading_lines(image):
                 contours=dict(right=segment(right)), support=[ls, rs])
 
 
+def symmetry(image):
+    """Look for a vertical reflection with a sustained pair of matching edges."""
+    gray = image.convert("L").resize((192, 144)).filter(ImageFilter.GaussianBlur(1.4))
+    gray = np.asarray(gray, dtype=float)
+    dy, dx = np.gradient(gray)
+    if dx.std() < 2:
+        return None
+    best = None
+    # Require at least three quarters of the frame to participate.
+    for axis in range(72, 121):
+        n = min(axis, 192-axis)
+        a, b = dx[:, axis-n:axis], -dx[:, axis:axis+n][:, ::-1]
+        energy = (a*a + b*b).sum()
+        if not energy:
+            continue
+        score = 2*(a*b).sum()/energy
+        if score < .45 or (best and score <= best[0]):
+            continue
+        left, right = gray[:, axis-n:axis], gray[:, axis:axis+n][:, ::-1]
+        if np.mean((left-right)**2) > .2*(left.var()+right.var()):
+            continue
+        best = score, axis, n, a, b
+    if not best:
+        return None
+
+    score, axis, n, a, b = best
+    # Only mark an uninterrupted run, away from the axis itself.
+    strength = np.minimum(abs(a), abs(b)) * (a*b > 0)
+    match = None
+    for col in range(n-20):
+        changes = np.diff(np.r_[False, strength[:, col] > 4, False].astype(int))
+        for start, end in zip(np.flatnonzero(changes == 1), np.flatnonzero(changes == -1)):
+            if end-start < gray.shape[0] // 3:
+                continue
+            # A curved rim can stay inside the blur radius. Check that
+            # the local edge direction is predominantly vertical on each side.
+            pair = [axis-n+col, axis+n-1-col]
+            tilt = abs(dy[start:end, pair] / dx[start:end, pair])
+            if np.any(np.median(tilt, axis=0) > .18):
+                continue
+            rank = strength[start:end, col].clip(max=12).sum()
+            if match is None or rank > match[0]:
+                match = rank, axis-n+col+.5, start, end
+    if match is None:
+        return None
+    _, x, start, end = match
+    w, h = image.size
+
+    def vertical(u, top, bottom):
+        return [[round(u*w/192, 2), round(y*h/144, 2)] for y in (top, bottom)]
+
+    return dict(status="candidate", kind="symmetry", path=vertical(axis, 0, 144),
+                contours=dict(left=vertical(x, start, end), right=vertical(2*axis-x, start, end)),
+                support=float(score))
+
+
 def detect(image):
     if min(image.size) < 96:
         return dict(status="withheld", reason="small_frame")
@@ -253,9 +309,7 @@ def detect(image):
         if sequence:
             layer["contours"] = sequence
     else:
-        leading = leading_lines(image)
-        if leading:
-            return leading
+        return leading_lines(image) or symmetry(image) or layer
     return layer
 
 

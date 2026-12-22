@@ -150,3 +150,36 @@ def test_measure_both_edges_off_center_and_after_mirroring():
                 assert abs(x - (center + .5 + side * (50 - .9 * (199.5-y)))) < 2
         check = compare(photo, result, "mirror", ImageOps.mirror(photo))
         assert check["max_pixels"] < 2
+
+
+def mirrored_posts(center, paired=True):
+    image = Image.new("RGB", (384, 288), "gray")
+    draw = ImageDraw.Draw(image)
+    for side in ([-1, 1] if paired else [-1]):
+        x = center + side * 96
+        draw.rectangle((x-10, 40, x+9, 247), fill="white")
+        x = center + side * 48
+        draw.rectangle((x-8, 95, x+7, 192), fill="black")
+    return image
+
+
+def test_symmetry_requires_visual_correspondence():
+    from traces import symmetry
+    assert symmetry(mirrored_posts(192, paired=False)) is None
+    assert symmetry(Image.new("RGB", (384, 288), "gray")) is None
+    assert symmetry(mirrored_posts(192).rotate(90, expand=True)) is None
+
+
+def test_symmetry_axis_and_matched_segments_move_together():
+    from trace_evaluation import compare
+    from PIL import ImageOps
+    for center in (168, 212):
+        image = mirrored_posts(center)
+        result = detect(image)
+        assert result["kind"] == "symmetry"
+        assert result["path"] == [[center, 0], [center, 288]]
+        for side, name in [(-1, "left"), (1, "right")]:
+            (x, y), (_, bottom) = result["contours"][name]
+            assert abs(abs(x-center-side*96)-10) <= 2
+            assert abs(y-40) <= 6 and abs(bottom-248) <= 6
+        assert compare(image, result, "mirror", ImageOps.mirror(image))["max_pixels"] <= 2

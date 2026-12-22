@@ -120,7 +120,8 @@ const slider=get('progress')
 const modes=['trace','framing','color','tone']
 const available=(row,key)=>row[key]?.status==='candidate'
 function lessonOrder(row){
-  if(!available(row,'trace'))return 2
+  if(!available(row,'trace'))return 3
+  if(row.trace.kind==='symmetry')return 2
   return row.trace.kind==='leading'?1:0
 }
 rows.sort((a,b)=>lessonOrder(a)-lessonOrder(b))
@@ -131,6 +132,7 @@ const ink = get('ink')
 const brush = ink.getContext('2d')
 let together=get('together').getAttribute('aria-pressed')==='true'
 function tracePaths(demo){
+  if(demo.kind==='symmetry')return [demo.path,demo.contours.left,demo.contours.right]
   if(demo.kind==='leading')return [demo.path,demo.contours.right]
   if(demo.contours)return [demo.contours.span,demo.path,demo.contours.upper]
   return [demo.path]
@@ -165,12 +167,13 @@ function drawTrace(demo, scale, t){
     const ramp=.15
     const edge=Math.min(progress,1-progress)
     const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
-    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind!=='arch',width,dpi)
+    const axis=demo.kind==='symmetry' && i===0
+    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind!=='arch'&&!axis,width,dpi,axis)
   })
 }
 
 // Draw only the connected prefix. The shadow and white stroke share one tip.
-function strokePath(path,scale,progress,landscape,width,dpi){
+function strokePath(path,scale,progress,landscape,width,dpi,axis){
   const lengths=[]
   let total=0
   for(let i=1;i<path.length;i++){
@@ -191,6 +194,7 @@ function strokePath(path,scale,progress,landscape,width,dpi){
     remaining-=length
   }
   brush.save()
+  if(axis)brush.setLineDash([5,6])
   brush.lineJoin=brush.lineCap='round'
   const base=landscape?Math.min(3.6,Math.max(2.4,width/230)):Math.min(2,Math.max(1.6,width/280))
   const weight=base*(showMarks ? .8 : 1)
@@ -375,7 +379,17 @@ function lesson(key){
   get('cue').innerHTML=key==='trace'?'Follow <em>the line.</em>':color?'Where does <em>color return?</em>':'Watch <em>the light.</em>'
   stage.classList.toggle('wide',w/h>2)
   let title,watch,takeaway,exercise,numbers
-  if(key==='trace' && demo.kind==='leading'){
+  if(key==='trace' && demo.kind==='symmetry'){
+    const [axis,left,right]=tracePaths(demo)
+    get('cue').innerHTML='Compare <em>both sides.</em>'
+    title='What lines up <em>across the frame?</em>'
+    watch='Imagine folding the photo along the dotted line. The two solid lines would meet. Look just beyond them. What else would line up?'
+    takeaway='This is approximate symmetry. The matching edges can make the picture feel balanced even when the light and small details differ. Switch to Original and find a difference between the two sides.'
+    exercise='Stand facing a doorway. Put the middle of the opening at the center of your screen. Take a photo, step sideways and take another. Compare the gaps on either side.'
+    numbers='The estimated axis sits '+(100*axis[0][0]/w).toFixed(1)+'% across the photo. Matching brightness edges near x = '+Math.round(left[0][0])+' and '+Math.round(right[0][0])+' pixels extend over '+Math.round(100*(left[1][1]-left[0][1])/h)+'% of the height. The dotted line is a guide.'
+    get('from').textContent='Photo'
+    get('to').textContent='All lines'
+  } else if(key==='trace' && demo.kind==='leading'){
     const [left,right]=tracePaths(demo)
     const near=right[0][0]-left[0][0], far=right[1][0]-left[1][0]
     get('cue').innerHTML='Follow <em>both edges.</em>'
@@ -445,7 +459,8 @@ function lesson(key){
     get('from').textContent='Photo'
     get('to').textContent=color?'Full color':'Original contrast'
   }
-  get('label').textContent=key==='trace'?(demo.kind==='leading'?'Composition · Leading lines':demo.kind==='arch'?'Composition · Frame within a frame':'Composition · Foreground'):framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
+  const techniques={arch:'Frame within a frame',layer:'Foreground',leading:'Leading lines',symmetry:'Symmetry'}
+  get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway

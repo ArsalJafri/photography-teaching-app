@@ -17,12 +17,18 @@ def compare(image, reference, name, variant):
             if trace["kind"] == "leading":
                 # Traverse up the left and down the right for mirror correspondence.
                 return np.array(trace["path"] + trace["contours"]["right"][::-1])
+            if trace["kind"] == "symmetry":
+                sides = trace["contours"]
+                return np.array(sides["left"] + trace["path"] + sides["right"])
             return np.array(trace["path"])
 
         path = points(proposal) * np.array(image.size) / variant.size
         expected = points(reference)
         if name == "mirror":
-            path = path[::-1]
+            if reference["kind"] == "symmetry":
+                path = path.reshape(3, 2, 2)[::-1].reshape(6, 2)
+            else:
+                path = path[::-1]
             path[:, 0] = image.width - path[:, 0]
         if len(path) != len(expected):
             result["path_size_changed"] = True
