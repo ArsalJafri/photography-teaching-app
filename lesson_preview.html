@@ -32,11 +32,13 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 #photo,#detail{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
 #ink,#focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #0009)}
+#guide:not(.crop) path{transform:scaleY(var(--draw))}
+#guide:not(.crop) path:nth-child(n+3){transform:scaleX(var(--draw))}
 #guide path{stroke:white;stroke-width:1;vector-effect:non-scaling-stroke;opacity:.68}
 #guide[data-target=left] .left,#guide[data-target=right] .right{opacity:1;stroke-width:1.8}
 @media(prefers-reduced-motion:no-preference){
- #guide path{animation:grid-down .65s ease-out}
- #guide path:nth-child(n+3){animation-name:grid-across}
+ #guide.crop path{animation:grid-down .65s ease-out}
+ #guide.crop path:nth-child(n+3){animation-name:grid-across}
  @keyframes grid-down{from{transform:scaleY(0)}}
  @keyframes grid-across{from{transform:scaleX(0)}}
 }
@@ -45,10 +47,10 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 .options{gap:14px;font-size:13px;color:var(--muted)}
 .options button[aria-pressed=true]{color:var(--gold)}
 .controls{gap:15px}
-#timing{display:flex;margin:12px auto 0;width:fit-content;padding:3px;border:1px solid var(--line);border-radius:12px;background:#101111}
-#timing button{color:var(--muted);padding:8px 16px;font-size:13px;border-radius:9px}
-#timing button:hover{color:var(--paper)}
-#timing button[aria-pressed=true]{background:#f2c88322;color:var(--gold)}
+.choices{display:flex;margin:12px auto 0;width:fit-content;padding:3px;border:1px solid var(--line);border-radius:12px;background:#101111}
+.choices button{color:var(--muted);padding:8px 16px;font-size:13px;border-radius:9px}
+.choices button:hover{color:var(--paper)}
+.choices button[aria-pressed=true]{background:#f2c88322;color:var(--gold)}
 #play{background:var(--gold);color:#1a1a15;border-radius:100%;height:44px;width:44px;flex:none;font-size:17px}
 #play:hover{background:var(--paper)}
 .slider{flex:1}
@@ -93,7 +95,7 @@ details p{font-size:13px;margin:8px 0}
 <main>
 <header>
 <div class="brand"><span class="iris"></span>Photo Study</div>
-<nav aria-label="Lesson"><button id="trace">Composition</button><button id="framing">Reframe</button><button id="color">Color</button><button id="tone">Light</button></nav>
+<nav aria-label="Lesson"><button id="trace">Composition</button><button id="framing">Thirds</button><button id="color">Color</button><button id="tone">Light</button></nav>
 <div class="row"><button class="round" id="prev" aria-label="Previous photo">←</button><span id="count"></span><button class="round" id="next" aria-label="Next photo">→</button></div>
 </header>
 <article>
@@ -106,7 +108,11 @@ details p{font-size:13px;margin:8px 0}
 <div class="controls"><button id="play" aria-label="Play comparison">▶</button>
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
 <div class="ends"><button id="from"></button><button id="muted" hidden></button><button id="to"></button></div></div></div>
-<div id="timing" role="group" aria-label="Draw lines" hidden>
+<div id="views" class="choices" role="group" aria-label="Rule of thirds study" hidden>
+<button id="uncropped">Full photo</button>
+<button id="compare">Try reframing</button>
+</div>
+<div id="timing" class="choices" role="group" aria-label="Draw lines" hidden>
 <button id="sequential" aria-pressed="false">One at a time</button>
 <button id="together" aria-pressed="true">All at once</button>
 </div>
@@ -258,10 +264,11 @@ function render(){
   if(!mode) return
   const [w,h]=row.dimensions
   const t=Number(slider.value)/1000
-  const framing=mode==='framing', color=mode==='color'
-  const demo=row[mode]
+  const thirds=mode==='framing', crop=mode==='crop', color=mode==='color'
+  const framing=thirds||crop
+  const demo=framing?row.framing:row[mode]
   let x=0,y=0,width=w,height=h
-  if(framing && !original){
+  if(crop && !original){
     const [a,b]=demo.crops
     x=a[0]+(b[0]-a[0])*t
     y=a[1]
@@ -279,7 +286,7 @@ function render(){
   detail.style.height=image.style.height
   detail.style.transform=image.style.transform
   const tracing=mode==='trace'
-  reveal(!playing || (framing && direction===-1 ? t===0 : t===1))
+  reveal(!playing || (crop && direction===-1 ? t===0 : t===1))
   ink.hidden=!tracing||original
   if(!ink.hidden)drawTrace(demo,scale,t)
   const studying=color||mode==='tone'
@@ -287,7 +294,14 @@ function render(){
   const strength=smooth(t/.25)*(1-smooth((t-.5)/.5))
   image.style.filter='none'
   get('focus').hidden=true
-  if(!original && (studying || (framing && showMarks))){
+  if(thirds && !original){
+    // Draw the grid in photo coordinates, then reveal the sampled area.
+    const emphasis=showMarks?1:smooth((t-.42)/.28)*(1-smooth((t-.82)/.18))
+    if(emphasis>0){
+      image.style.filter='brightness('+(1-.52*emphasis)+')'
+      focusAreas([row.color.areas[0].rect],w,h,x,y,scale,emphasis)
+    }
+  }else if(!original && (studying || (crop && showMarks))){
     const rects=framing?[row.color.areas[0].rect]:demo.areas.map(a=>a.rect)
     if(framing && demo.crossing)rects.push(demo.crossing)
     const amount=showMarks?1:strength
@@ -299,14 +313,15 @@ function render(){
   }
   image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?'Red · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?(thirds&&t===0?'Full photo':'Red · '+(100*(demo.anchor[0]-x)/width).toFixed(1)+'% across'):
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
   get('marks').setAttribute('aria-pressed',showMarks && !original)
   get('marks').textContent=tracing?(showMarks&&!original?'With photo':'Outline'):framing?(showMarks&&!original?'Exit focus':'Focus'):(showMarks&&!original?'Exit focus':'Focus areas')
-  get('guide').toggleAttribute('hidden',!framing||!gridVisible||original)
-  get('grid').hidden=!framing||original
+  if(thirds)get('guide').style.setProperty('--draw',smooth(t/.65))
+  get('guide').toggleAttribute('hidden',!framing||!gridVisible||original||(thirds&&t===0))
+  get('grid').hidden=!framing||original||(thirds&&t===0)
   get('grid').setAttribute('aria-pressed',gridVisible)
   get('grid').textContent=gridVisible?'Hide grid':'Show grid'
 
@@ -321,16 +336,17 @@ function pause(){
 function seek(value){
   pause()
   original=false
-  if(mode==='color'||mode==='tone')showMarks=false
-  if(mode==='trace' && Number(value)===0)showMarks=false
+  if(mode==='color'||mode==='tone'||(mode==='trace' && Number(value)===0))showMarks=false
+  if(mode==='framing' && Number(value)===0){showMarks=false;gridVisible=true}
   slider.value=value
   render()
 }
 function play(){
   if(playing){pause();return}
   original=false
-  if(mode==='color'||mode==='tone')showMarks=false
-  if(mode!=='framing' && slider.value==='1000' && !reduced.matches)slider.value=0
+  if(mode==='color'||mode==='tone'||mode==='framing')showMarks=false
+  if(mode!=='crop' && slider.value==='1000' && !reduced.matches)slider.value=0
+  if(mode==='framing' && slider.value==='0')gridVisible=true
   if(reduced.matches && (mode==='tone'||mode==='color')){
     const current=Number(slider.value)
     seek(current<250||current===1000?250:current<500?500:1000)
@@ -342,7 +358,7 @@ function play(){
     seek(traceStops(count).find(stop=>stop>start)??0)
     return
   }
-  if(start===0||mode!=='framing')direction=1
+  if(start===0||mode!=='crop')direction=1
   if(start===1000)direction=-1
   if(reduced.matches){seek(direction===1?1000:0);return}
   playing=true
@@ -352,10 +368,11 @@ function play(){
   const begin=performance.now()
   const end=direction===1?1000:0
   const delay=start===0?800:0
-  const duration=(mode==='trace'?3800*count:mode==='framing'?2600:4600)*Math.abs(end-start)/1000
+  const durationMs={trace:3800*count,framing:3800,crop:2600,color:4600,tone:4600}
+  const duration=durationMs[mode]*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
-    const progress=mode==='framing'?smooth(t):t
+    const progress=mode==='crop'?smooth(t):t
     slider.value=start+(end-start)*progress
     render()
     if(t<1)frame=requestAnimationFrame(step)
@@ -367,6 +384,11 @@ function lesson(key){
   pause()
   direction=1
   mode=key
+  const crop=key==='crop', framing=key==='framing'||crop
+  get('views').hidden=!framing
+  get('uncropped').setAttribute('aria-pressed',!crop)
+  get('compare').setAttribute('aria-pressed',crop)
+  get('guide').classList.toggle('crop',crop)
   gridVisible=true
   get('timing').hidden=key!=='trace'||!rows[index].trace.contours
   original=false
@@ -376,7 +398,7 @@ function lesson(key){
   get('details').open=false
   for(const k of modes){
     get(k).hidden=!available(row,k)
-    get(k).setAttribute('aria-pressed',k===key)
+    get(k).setAttribute('aria-pressed',k===(crop?'framing':key))
   }
   for(const selector of ['.bar','.controls','#practice','#details','#window']){
     document.querySelector(selector).hidden=!mode
@@ -389,8 +411,8 @@ function lesson(key){
     get('takeaway').textContent=''
     return
   }
-  const demo=row[key]
-  const framing=key==='framing', color=key==='color'
+  const demo=framing?row.framing:row[key]
+  const color=key==='color'
   const [w,h]=row.dimensions
   get('muted').hidden=framing||key==='trace'
   get('muted').textContent=color?'Muted':'Low contrast'
@@ -442,7 +464,22 @@ function lesson(key){
     }
     get('from').textContent='Photo'
     get('to').textContent=demo.contours?'All lines':'Full trace'
-  } else if(framing){
+  } else if(key==='framing'){
+    const u=demo.anchor[0]/w
+    const side=u<.5?'left':'right'
+    const third=u<.5?1/3:2/3
+    const offset=demo.anchor[0]-w*third
+    const relation=offset===0?'on that line':(offset>0?'to its right':'to its left')
+    get('guide').dataset.target=side
+    get('cue').innerHTML='Find <em>the red detail.</em>'
+    title='Why place red <em>off center?</em>'
+    watch='The brighter line marks the '+side+' third of the original photo. Tap Focus to see the red detail '+relation+'.'
+    takeaway='The grid is a guide. Placing the red detail off center leaves more room on the '+(u<.5?'right':'left')+'. Hide the grid and see where your eye travels next.'
+    exercise='Turn on your camera grid. Take one shot with a colorful detail near a vertical line and another with it centered. What else draws your eye in each shot?'
+    numbers='The red sample is '+(100*u).toFixed(1)+'% across the original '+w+'-pixel frame. The '+side+' third is at '+(100*third).toFixed(1)+'%. The horizontal gap is '+Math.abs(offset).toFixed(1)+' pixels.'
+    get('from').textContent='Photo'
+    get('to').textContent='Full grid'
+  } else if(crop){
     const right=demo.positions[1].nearest[0]==='right'
     const edge=right?'left':'right'
     get('guide').dataset.target=right?'right':'left'
@@ -480,7 +517,7 @@ function lesson(key){
     get('to').textContent=color?'Full color':'Original contrast'
   }
   const techniques={arch:'Frame within a frame',layer:'Foreground',leading:'Leading lines',symmetry:'Symmetry'}
-  get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:framing?'Composition · Rule of thirds':color?'Color · Separation':'Light · Contrast'
+  get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:crop?'Rule of thirds · Simulated crops':framing?'Composition · Rule of thirds':color?'Color · Separation':'Light · Contrast'
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway
@@ -534,12 +571,14 @@ for(const id of ['sequential','together']){
   }
 }
 get('muted').onclick=()=>seek(250)
+get('uncropped').onclick=()=>lesson('framing')
+get('compare').onclick=()=>lesson('crop')
 get('grid').onclick=()=>{gridVisible=!gridVisible;render()}
 get('marks').onclick=()=>{
-  if(mode==='color'||mode==='tone')pause()
+  if(mode==='color'||mode==='tone'||mode==='framing')pause()
   showMarks=original||!showMarks
   original=false
-  if(mode==='trace' && showMarks && !playing && slider.value==='0')slider.value=1000
+  if((mode==='trace'||mode==='framing') && showMarks && !playing && slider.value==='0')slider.value=1000
   render()
 }
 get('original').onclick=()=>{pause();original=!original;render()}
