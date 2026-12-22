@@ -180,12 +180,12 @@ function drawTrace(demo, scale, t){
     const edge=Math.min(progress,1-progress)
     const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
     const axis=demo.kind==='symmetry' && i===0
-    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind!=='arch'&&!axis,width,dpi,axis)
+    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind,width,dpi,axis)
   })
 }
 
 // Draw only the connected prefix. The shadow and white stroke share one tip.
-function strokePath(path,scale,progress,landscape,width,dpi,axis){
+function strokePath(path,scale,progress,kind,width,dpi,axis){
   const lengths=[]
   let total=0
   for(let i=1;i<path.length;i++){
@@ -208,10 +208,13 @@ function strokePath(path,scale,progress,landscape,width,dpi,axis){
   brush.save()
   if(axis)brush.setLineDash([5,6])
   brush.lineJoin=brush.lineCap='round'
+  const landscape=kind!=='arch'&&!axis
   const base=landscape?Math.min(3.6,Math.max(2.4,width/230)):Math.min(2,Math.max(1.6,width/280))
   const weight=base*(showMarks ? .8 : 1)
-  brush.lineWidth=weight+(landscape?2:1.4)
-  brush.strokeStyle=landscape?'rgba(0,0,0,.48)':'rgba(0,0,0,.36)'
+  // Keep a dark rim visible against pale surfaces on both sides of the white line.
+  const contrast=kind==='symmetry'&&!showMarks
+  brush.lineWidth=weight+(contrast?2.8:landscape?2:1.4)
+  brush.strokeStyle=contrast?'rgba(0,0,0,.82)':landscape?'rgba(0,0,0,.48)':'rgba(0,0,0,.36)'
   brush.shadowColor='rgba(0,0,0,.65)'
   brush.shadowBlur=2*dpi
   brush.stroke(line)
