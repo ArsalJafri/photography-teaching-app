@@ -27,11 +27,9 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 #media{min-width:0}
 #stage{height:clamp(350px,52vh,640px);position:relative;background:#0c0d0d;border-radius:14px;overflow:hidden}
 #window{position:absolute;overflow:hidden;top:50%;left:50%;transform:translate(-50%,-50%)}
-#photo{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
+#photo,#detail{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
 #ink,#focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #guide{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(white 55%,transparent 55%) 0 0 / 1px 9px;filter:drop-shadow(0 1px 2px #000)}
-.point{position:absolute;transform:translate(-50%,-50%);width:13px;height:13px;background:var(--paper);border:2px solid #181818;box-shadow:0 0 0 5px #ffffff55;border-radius:50%}
-.point:after{content:attr(data-label);position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;background:#141414df;padding:3px 6px;border-radius:5px}
 #state{color:var(--paper);font-size:13px}
 .bar{padding:14px 0 12px;gap:8px}
 .options{gap:14px;font-size:13px;color:var(--muted)}
@@ -86,14 +84,14 @@ details p{font-size:13px;margin:8px 0}
 </header>
 <article>
 <section id="media">
-<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><img id="focus" alt="" hidden><canvas id="ink" hidden></canvas><div id="guide" hidden></div><span class="point" hidden></span><span class="point" hidden></span></div></div>
+<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><div id="focus" hidden><img id="detail" alt=""></div><canvas id="ink" hidden></canvas><div id="guide" hidden></div></div></div>
 <div class="bar"><span id="state"></span><div class="options"><button id="marks">Show guide</button><button id="original">Original</button></div></div>
 <div class="controls"><button id="play" aria-label="Play comparison">▶</button>
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
-<div class="ends"><button id="from"></button><button id="to"></button></div></div></div>
+<div class="ends"><button id="from"></button><button id="muted" hidden></button><button id="to"></button></div></div></div>
 </section>
 <section id="lesson" aria-live="polite">
-<div id="prompt" hidden><div class="eyebrow">Look closely</div><h1>Follow <em>the line.</em></h1></div>
+<div id="prompt" hidden><div class="eyebrow">Look closely</div><h1 id="cue"></h1></div>
 <div id="explanation">
 <div class="eyebrow" id="label"></div><h1 id="title"></h1>
 <p id="watch"></p><p id="takeaway"></p>
@@ -108,7 +106,7 @@ details p{font-size:13px;margin:8px 0}
 const rows=/*DATA*/[]
 const get=id=>document.getElementById(id)
 const image=get('photo'), stage=get('stage'), viewport=get('window')
-const slider=get('progress'), points=document.querySelectorAll('.point')
+const slider=get('progress')
 const modes=['trace','framing','color','tone']
 const available=(row,key)=>row[key]?.status==='candidate'
 rows.sort((a,b)=>Number(available(b,'trace'))-Number(available(a,'trace')))
@@ -153,17 +151,21 @@ function drawTrace(demo, scale, t){
   brush.restore()
 }
 
-function emphasizeColor(demo,t,w,h){
+function smooth(t){
+  t=Math.max(0,Math.min(1,t))
+  return t*t*(3-2*t)
+}
+
+// Keep the second image in source coordinates, even during a moving crop.
+function focusAreas(rects,w,h,x,y,scale,opacity){
   const focus=get('focus')
-  const masks=demo.areas.map(({rect})=>{
-    const [x,y,r,b]=rect
-    const cx=100*(x+r)/2/w, cy=100*(y+b)/2/h
-    const radius=Math.max(32,(r-x)*viewport.clientWidth/w*3)
-    return 'radial-gradient(circle '+radius+'px at '+cx+'% '+cy+'%, black 25%, transparent)'
-  })
-  focus.style.maskImage=masks.join(',')
-  focus.style.opacity=Math.min(1,4*t,4*(1-t))
-  focus.style.filter='saturate(1.35) brightness(1.1)'
+  focus.hidden=opacity<=0
+  if(focus.hidden)return
+  focus.style.opacity=opacity
+  focus.style.maskImage=rects.map(([left,top,r,b])=>{
+    const radius=Math.max(Math.min(w,h)*.21,(r-left)*3,38/scale)
+    return 'radial-gradient(circle '+radius*scale+'px at '+((left+r)/2-x)*scale+'px '+((top+b)/2-y)*scale+'px, black 30%, transparent)'
+  }).join(',')
 }
 
 function reveal(show){
@@ -191,32 +193,40 @@ function render(){
   image.style.width=w+'px'
   image.style.height=h+'px'
   image.style.transform='translate('+(-x*scale)+'px,'+(-y*scale)+'px) scale('+scale+')'
+  const detail=get('detail')
+  detail.style.width=image.style.width
+  detail.style.height=image.style.height
+  detail.style.transform=image.style.transform
   const tracing=mode==='trace'
-  reveal(!tracing||!playing||t===1)
+  reveal(framing||!playing||t===1)
   ink.hidden=!tracing||original
   if(!ink.hidden)drawTrace(demo,scale,t)
-  get('focus').hidden=!color||original
-  if(color&&!original)emphasizeColor(demo,t,w,h)
+  const studying=color||mode==='tone'
+  // First quarter fades the photo down. The sampled neighborhoods return first.
+  const strength=smooth(t/.25)*(1-smooth((t-.5)/.5))
+  image.style.filter='none'
+  get('focus').hidden=true
+  if(!original && (studying || showMarks)){
+    const rects=framing?[row.color.areas[0].rect]:demo.areas.map(a=>a.rect)
+    if(framing && demo.crossing)rects.push(demo.crossing)
+    const amount=showMarks?1:strength
+    if(studying && amount>0){
+      image.style.filter=(color?'grayscale('+amount+') ':'')+'contrast('+(1-(color ? .55 : .65)*amount)+')'
+    }
+    if(showMarks)image.style.filter=framing?'brightness(.48)':image.style.filter+' brightness(.65)'
+    focusAreas(rects,w,h,x,y,scale,showMarks?1:smooth((t-.25)/.22)*Math.min(1,strength*4))
+  }
   get('marks').hidden=tracing
-  image.style.filter=original||framing||tracing?'none':color?'grayscale('+(1-t)+') contrast('+(0.45+0.55*t)+')':'contrast('+(0.35+0.65*t)+')'
   slider.style.setProperty('--pos',t*100+'%')
   get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
-    t===1?'Original photo':color?'Color · '+Math.round(t*100)+'%':'Contrast · '+Math.round(35+t*65)+'%'
+    showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
   get('marks').setAttribute('aria-pressed',showMarks)
-  get('marks').textContent=(showMarks?'Hide ':'Show ')+(framing?'guide':'points')
+  get('marks').textContent=framing?(showMarks?'Hide guide':'Show guide'):(showMarks?'Exit focus':'Focus areas')
   get('guide').hidden=!showMarks||!framing||original
   if(framing) get('guide').style.left=demo.positions[1].u*100+'%'
-  points.forEach((point,i)=>{
-    point.hidden=tracing||!showMarks||original||(framing&&i===1)
-    if(framing && i===1)point.hidden=!showMarks||original||!demo.crossing||t<.25
-    if(point.hidden)return
-    const rect=framing?(i===0?row.color.areas[0].rect:demo.crossing):demo.areas[i].rect
-    point.style.left=100*((rect[0]+rect[2])/2-x)/width+'%'
-    point.style.top=100*((rect[1]+rect[3])/2-y)/height+'%'
-    point.dataset.label=framing?(i===0?'Accent':'Echo'):color?['Red','Green'][i]:['Bright','Dark'][i]
-  })
+
 }
 function pause(){
   cancelAnimationFrame(frame)
@@ -228,15 +238,22 @@ function pause(){
 function seek(value){
   pause()
   original=false
+  if(mode!=='framing')showMarks=false
   slider.value=value
   render()
 }
 function play(){
   if(playing){pause();return}
   original=false
-  if(mode==='trace' && !reduced.matches && slider.value==='1000')slider.value=0
+  if(mode!=='framing')showMarks=false
+  if(mode!=='framing' && slider.value==='1000' && !reduced.matches)slider.value=0
+  if(reduced.matches && (mode==='tone'||mode==='color')){
+    const current=Number(slider.value)
+    seek(current<250||current===1000?250:current<500?500:1000)
+    return
+  }
   const start=Number(slider.value)
-  if(start===0)direction=1
+  if(start===0||mode!=='framing')direction=1
   if(start===1000)direction=-1
   if(reduced.matches){seek(direction===1?1000:0);return}
   playing=true
@@ -245,15 +262,15 @@ function play(){
   get('play').setAttribute('aria-label','Pause comparison')
   const begin=performance.now()
   const end=direction===1?1000:0
-  const delay=start===0?(mode==='trace'?800:350):0
-  const duration=(mode==='trace'?3800:2600)*Math.abs(end-start)/1000
+  const delay=start===0?(mode==='framing'?350:800):0
+  const duration=(mode==='trace'?3800:mode==='framing'?2600:4600)*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
     // Short acceleration and braking intervals keep the middle of the trace steady.
     const ramp=.15
     const edge=Math.min(t,1-t)
     const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
-    const progress=mode==='trace'?(t<.5?distance:1-distance):t*t*(3-2*t)
+    const progress=mode==='trace'?(t<.5?distance:1-distance):mode==='framing'?smooth(t):t
     slider.value=start+(end-start)*progress
     render()
     if(t<1)frame=requestAnimationFrame(step)
@@ -263,6 +280,7 @@ function play(){
 }
 function lesson(key){
   pause()
+  direction=1
   mode=key
   original=false
   showMarks=false
@@ -276,6 +294,7 @@ function lesson(key){
   for(const selector of ['.bar','.controls','#practice','#details','#window']){
     document.querySelector(selector).hidden=!mode
   }
+  reveal(true)
   if(!mode){
     get('label').textContent='Photo study'
     get('title').textContent='No comparison available'
@@ -286,6 +305,9 @@ function lesson(key){
   const demo=row[key]
   const framing=key==='framing', color=key==='color'
   const [w,h]=row.dimensions
+  get('muted').hidden=framing||key==='trace'
+  get('muted').textContent=color?'Muted':'Low contrast'
+  get('cue').innerHTML=key==='trace'?'Follow <em>the line.</em>':color?'Where does <em>color return?</em>':'Watch <em>the light.</em>'
   stage.classList.toggle('wide',w/h>2)
   let title,watch,takeaway,exercise,numbers
   if(key==='trace'){
@@ -321,15 +343,16 @@ function lesson(key){
       watch='Watch where red and green return first. Slide back to the muted view. Does the red detail still catch your eye?'
       takeaway='If the detail still stands out in gray, brightness or shape is helping. Color adds another way to separate the detail from the nearby green.'
       exercise='Photograph a red object against leaves. Switch to a black-and-white preview. If the object blends in, change the background until its outline reads in both versions.'
-      numbers='The marked patches have median RGB values of '+a.rgb.join(', ')+' and '+b.rgb.join(', ')+'. The slider simulates low contrast, then briefly boosts color around the measured patches. Full color shows the original.'
+      numbers='Median RGB for red and green is '+a.rgb.join(', ')+' and '+b.rgb.join(', ')+'. The original colors return around the samples first.'
     } else {
       title='Which edges <em>survive?</em>'
-      watch='Watch the scene as contrast returns. Drag back and find the outlines you can still follow. Show the points to see a measured bright and dark pair.'
+      watch='Watch the scene as contrast returns. Drag back and find the outlines you can still follow. Choose Focus areas to compare the bright and dark patches.'
       takeaway='When contrast drops, small differences fade first. A strong change in brightness can keep an outline visible even as fine texture disappears.'
       exercise='Photograph a person against a bright window. Lower contrast in your phone editor. Look for the moment clothing detail fades while the silhouette stays clear.'
       numbers='Median relative luminance on a 0–1 scale is '+a.luminance.toFixed(4)+' and '+b.luminance.toFixed(4)+' in the original patches. The slider simulates display contrast.'
     }
-    get('from').textContent=color?'Muted':'Low contrast'
+    numbers+=' Sample bounds in pixels from the top left (left, top, right, bottom) are '+[a,b].map(area=>'('+area.rect.join(', ')+')').join(' and ')+'. Focus areas shows the surrounding photo for context.'
+    get('from').textContent='Photo'
     get('to').textContent=color?'Full color':'Original contrast'
   }
   get('label').textContent=key==='trace'?(demo.kind==='arch'?'Composition · Frame within a frame':'Composition · Foreground'):framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
@@ -341,7 +364,7 @@ function lesson(key){
   render()
   if(!reduced.matches){
     if(image.complete && image.naturalWidth)play()
-    else if(key==='trace')reveal(false)
+    else if(!framing)reveal(false)
   }
 }
 function select(n){
@@ -353,7 +376,7 @@ function select(n){
   const item=strip.children[index]
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
   image.onload=null
-  if(row.image)get('focus').src=image.src=row.image
+  if(row.image)get('detail').src=image.src=row.image
   lesson(modes.find(k=>available(row,k)))
   if(mode && !image.complete)image.onload=()=>{
     image.onload=null
@@ -375,7 +398,8 @@ rows.forEach((row,i)=>{
 })
 get('legend').hidden=!rows.some(row=>available(row,'trace'))
 for(const key of modes)get(key).onclick=()=>lesson(key)
-get('marks').onclick=()=>{original=false;showMarks=!showMarks;render()}
+get('muted').onclick=()=>seek(250)
+get('marks').onclick=()=>{if(mode!=='framing')pause();original=false;showMarks=!showMarks;render()}
 get('original').onclick=()=>{pause();original=!original;render()}
 get('play').onclick=play
 get('from').onclick=()=>seek(0)
