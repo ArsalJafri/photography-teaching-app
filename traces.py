@@ -135,3 +135,63 @@ def detect(image):
     if arch["status"] == "candidate":
         return arch
     return foreground(image)
+
+
+def curved_span(gray):
+    """Find a bowed bright strip with repeated light/dark intervals beneath it."""
+    # Sample in 6-pixel columns on a 480-pixel-wide view.
+    bands = gray.reshape(len(gray), 80, 6).mean(axis=2)
+    score = np.minimum(bands[5:-6] - bands[:-11], bands[5:-6] - bands[11:])
+    peak = score.max(axis=0)
+    heights = score.argmax(axis=0) + 5
+    breaks = (abs(np.diff(heights)) > 3) | (peak[:-1] < 48) | (peak[1:] < 48)
+    runs = np.split(np.arange(80), np.flatnonzero(breaks) + 1)
+    for run in sorted(runs, key=len, reverse=True):
+        if len(run) < 12 or np.ptp(heights[run]) < 5:
+            continue
+        x = run * 6 + 3
+        fit = np.polyfit(x, heights[run], 2)
+        if abs(fit[0]) * np.ptp(x)**2 / 4 < 1.5:
+            continue
+        if max(abs(np.polyval(fit, x) - heights[run])) > 3:
+            continue
+
+        # Extend only while a nearby brightness peak supports the fitted curve.
+        def endpoint(start, step):
+            k = start
+            while 0 <= k + step < len(peak):
+                col = k + step
+                y = round(np.polyval(fit, col * 6 + 3))
+                if y < 7 or y + 8 >= len(gray) or score[y-7:y-2, col].max() < 32:
+                    break
+                k = col
+            return k * 6 + 3
+
+        u = np.arange(endpoint(run[0], -1), endpoint(run[-1], 1) + 1)
+        v = np.polyval(fit, u)
+        if v.max() + 18 >= len(gray) or v.min() < 0:
+            continue
+        profile = gray[v.round().astype(int) + np.arange(8, 18)[:, None], u].mean(axis=0)
+        low, high = np.percentile(profile, [10, 90])
+        if high - low < 60:
+            continue
+        bright = profile > (low + high) / 2
+        changes = np.flatnonzero(bright[:-1] != bright[1:])
+        if len(changes) >= 12:
+            return np.column_stack((u, v)), len(changes)
+
+
+def upper_contour(gray):
+    """Find a continuous first drop from a bright upper region."""
+    bands = gray.reshape(len(gray), 80, 6).mean(axis=2)
+    top = bands[:len(gray)//2]
+    drops = (top[:-4] > 165) & (top[:-4] - top[4:] > 35)
+    if not drops.any(axis=0).all():
+        return None
+    y = drops.argmax(axis=0) + 3
+    if max(abs(np.diff(y))) > 12 or np.ptp(y) < 5:
+        return None
+    # Suppress isolated one-column jumps without flattening the whole skyline.
+    padded = np.pad(y, 1, mode="edge")
+    y = np.median([padded[:-2], padded[1:-1], padded[2:]], axis=0)
+    return np.column_stack(([0, *range(3, 480, 6), 480], [y[0], *y, y[-1]]))
