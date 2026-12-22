@@ -72,3 +72,32 @@ def test_upper_contour_tracks_slope_and_rejects_broken_edge():
     assert max(abs(path[:, 1] - (40 + path[:, 0] // 10))) <= 2
     gray[:, 180:210] = 100
     assert upper_contour(gray) is None
+
+
+def test_sequence_requires_separate_ordered_contours():
+    y, x = np.indices((320, 480))
+    gray = np.where(y < 40 + x // 10, 210, 60)
+    line = 177 - .001 * (x - 240)**2
+    gray[(abs(y - line) < 3) & (abs(x - 240) < 120)] = 220
+    gray[(y > line + 5) & (y < line + 23) & (x % 12 < 4)] = 200
+    rgb = np.repeat(gray[:, :, None], 3, axis=2).astype("uint8")
+    rgb[200:240, ::2] = 100
+    rgb[240:] = [50, 145, 80]
+    result = detect(Image.fromarray(rgb))
+    assert result["kind"] == "layer"
+    extra = result["contours"]
+    assert extra["brightness_changes"] >= 12
+    assert max(y for x, y in extra["upper"]) < min(y for x, y in extra["span"])
+    assert max(y for x, y in extra["span"]) < min(y for x, y in result["path"])
+    rgb[:100] = 60
+    assert "contours" not in detect(Image.fromarray(rgb))
+
+
+def test_opening_is_one_continuous_left_to_right_sweep():
+    result = detect(opening(160))
+    assert "contours" not in result
+    x, y = np.asarray(result["path"]).T
+    assert x[0] < 160 < x[-1]
+    assert y[0] > 110 and y[-1] > 110
+    assert np.max(np.hypot(np.diff(x), np.diff(y))) < 2
+    assert np.all(np.diff(np.unwrap(np.arctan2(y - 110, x - 160))) > 0)

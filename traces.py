@@ -134,7 +134,12 @@ def detect(image):
     arch = doorway(image)
     if arch["status"] == "candidate":
         return arch
-    return foreground(image)
+    layer = foreground(image)
+    if layer["status"] == "candidate":
+        sequence = extra_contours(image, layer["path"])
+        if sequence:
+            layer["contours"] = sequence
+    return layer
 
 
 def curved_span(gray):
@@ -195,3 +200,29 @@ def upper_contour(gray):
     padded = np.pad(y, 1, mode="edge")
     y = np.median([padded[:-2], padded[1:-1], padded[2:]], axis=0)
     return np.column_stack(([0, *range(3, 480, 6), 480], [y[0], *y, y[-1]]))
+
+
+def extra_contours(image, foreground_path):
+    """Only sequence distinct contours in upper, middle and lower positions."""
+    w, h = image.size
+    height = round(h * 480 / w)
+    if height < 24:
+        return None
+    gray = np.asarray(image.convert("L").resize((480, height)), dtype=float)
+    span = curved_span(gray)
+    if span is None:
+        return None
+    ridge = upper_contour(gray)
+    if ridge is None:
+        return None
+    curve, changes = span
+    scale = np.array([w / 480, h / height])
+    curve = curve * scale
+    ridge = ridge * scale
+    x, y = curve.T
+    upper = np.interp(x, *ridge.T)
+    lower = np.interp(x, *np.asarray(foreground_path).T)
+    if np.any(y <= upper) or np.any(y >= lower):
+        return None
+    return dict(span=curve.round(2).tolist(), upper=ridge.round(2).tolist(),
+                brightness_changes=changes)

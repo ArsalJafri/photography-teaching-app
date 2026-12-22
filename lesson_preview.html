@@ -115,8 +115,15 @@ let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
+const stops=[0,333,667,1000]
+function tracePosition(t){
+  const tick=Math.round(t*1000)
+  const step=stops.findIndex(stop=>stop>=tick)
+  if(!step)return 0
+  const start=stops[step-1]
+  return step-1+(tick-start)/(stops[step]-start)
+}
 function drawTrace(demo, scale, t){
-  const path=demo.path
   const {width,height}=viewport.getBoundingClientRect()
   const dpi=window.devicePixelRatio || 1
   if(ink.width!==Math.round(width*dpi) || ink.height!==Math.round(height*dpi)){
@@ -126,17 +133,44 @@ function drawTrace(demo, scale, t){
   brush.setTransform(ink.width/width,0,0,ink.height/height,0,0)
   brush.clearRect(0,0,width,height)
   if(!t)return
-  // Travel by distance without rounding off any measured corners.
-  const line=new Path2D()
-  line.moveTo(path[0][0]*scale,path[0][1]*scale)
-  let length=0
+  const extra=demo.contours
+  const paths=extra?[extra.span,demo.path,extra.upper]:[demo.path]
+  const position=extra?tracePosition(t):t
+  paths.forEach((path,i)=>{
+    const elapsed=position-i
+    if(elapsed<=0)return
+    const opacity=1-.58*smooth((elapsed-1)/.12)
+    const progress=Math.min(1,elapsed)
+    const ramp=.15
+    const edge=Math.min(progress,1-progress)
+    const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
+    strokePath(path,scale,progress<.5?distance:1-distance,opacity,width,dpi)
+  })
+}
+
+// Draw only the connected prefix. The shadow and white stroke share one tip.
+function strokePath(path,scale,progress,opacity,width,dpi){
+  const lengths=[]
+  let total=0
   for(let i=1;i<path.length;i++){
     const [x,y]=path[i], [px,py]=path[i-1]
-    length+=Math.hypot(x-px,y-py)*scale
-    line.lineTo(x*scale,y*scale)
+    const length=Math.hypot(x-px,y-py)
+    lengths.push(length)
+    total+=length
+  }
+  let remaining=total*progress
+  const line=new Path2D()
+  line.moveTo(path[0][0]*scale,path[0][1]*scale)
+  for(let i=1;i<path.length && remaining>0;i++){
+    const [x,y]=path[i], [px,py]=path[i-1]
+    const length=lengths[i-1]
+    if(!length)continue
+    const fraction=Math.min(1,remaining/length)
+    line.lineTo((px+(x-px)*fraction)*scale,(py+(y-py)*fraction)*scale)
+    remaining-=length
   }
   brush.save()
-  if(t<1)brush.setLineDash([length*t,length])
+  brush.globalAlpha=opacity
   brush.lineJoin=brush.lineCap='round'
   const weight=Math.min(2,Math.max(1.6,width/280))
   brush.lineWidth=weight+1.4
@@ -218,7 +252,7 @@ function render(){
   }
   get('marks').hidden=tracing
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?'Line '+Math.ceil(tracePosition(t))+' of 3':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
@@ -252,7 +286,12 @@ function play(){
     seek(current<250||current===1000?250:current<500?500:1000)
     return
   }
+  const sequence=mode==='trace' && rows[index].trace.contours
   const start=Number(slider.value)
+  if(reduced.matches && sequence){
+    seek(stops.find(stop=>stop>start)??0)
+    return
+  }
   if(start===0||mode!=='framing')direction=1
   if(start===1000)direction=-1
   if(reduced.matches){seek(direction===1?1000:0);return}
@@ -263,14 +302,10 @@ function play(){
   const begin=performance.now()
   const end=direction===1?1000:0
   const delay=start===0?(mode==='framing'?350:800):0
-  const duration=(mode==='trace'?3800:mode==='framing'?2600:4600)*Math.abs(end-start)/1000
+  const duration=(mode==='trace'?3800*(sequence?3:1):mode==='framing'?2600:4600)*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
-    // Short acceleration and braking intervals keep the middle of the trace steady.
-    const ramp=.15
-    const edge=Math.min(t,1-t)
-    const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
-    const progress=mode==='trace'?(t<.5?distance:1-distance):mode==='framing'?smooth(t):t
+    const progress=mode==='framing'?smooth(t):t
     slider.value=start+(end-start)*progress
     render()
     if(t<1)frame=requestAnimationFrame(step)
@@ -318,8 +353,17 @@ function lesson(key){
     takeaway=arch?'The curved edge gives the view beyond it a second border. Hide the line and notice how the space inside still reads as a picture of its own.':'The band below the line has stronger color and less fine detail. That contrast can make the lower band feel closer and give the view beyond it more depth.'
     exercise=arch?'Stand back from a doorway. Move sideways until the opening surrounds one detail outside. Take a second shot from the threshold and compare what holds your attention.':'Lower your phone until nearby grass or leaves cross the bottom of the view. Focus beyond them. Then raise the phone and see what happens to the sense of distance.'
     numbers=arch?'The fitted arc follows an inner rim with radius '+Math.round(demo.radius)+' pixels. '+Math.round(demo.support*100)+'% of sampled angles along it show a supporting edge.':'The line follows a change in local color spread. Fine horizontal changes below it average '+Math.round(demo.detail_ratio*100)+'% of those above. Depth is an interpretation.'
+    if(demo.contours){
+      const {span,brightness_changes}=demo.contours
+      get('cue').innerHTML='Follow <em>each line.</em>'
+      title='How do the <em>layers connect?</em>'
+      watch='Follow the bright curve above the repeating dark gaps. Now compare its bend with the lower band and the skyline. Which line leads your eye into the picture?'
+      takeaway='The lower band fills about '+lowerShare+'% of the photo. It gives your eye a starting point. The curve between that band and the skyline can draw your gaze farther into the scene.'
+      exercise='Find a curving path with a skyline behind it. Lower your phone until a strip of ground appears below the bend. Take a second shot without the strip and compare where your eye starts.'
+      numbers+=' The bright curve spans '+Math.round(100*(span.at(-1)[0]-span[0][0])/w)+'% of the width. The sample below it crosses between light and dark '+brightness_changes+' times. The upper line follows the first strong drop in brightness across 80 columns.'
+    }
     get('from').textContent='Photo'
-    get('to').textContent='Full trace'
+    get('to').textContent=demo.contours?'All lines':'Full trace'
   } else if(framing){
     const right=demo.positions[1].nearest[0]==='right'
     const edge=right?'left':'right'
