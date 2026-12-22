@@ -8,6 +8,7 @@ import numpy as np
 
 from photo_probe import InvalidImage, composition, patch, render, tone
 from subject_inputs import photos
+from traces import detect
 
 
 def grid(size):
@@ -146,6 +147,9 @@ def main():
     parser.add_argument("--out", default=Path("results/lessons"), type=Path)
     args = parser.parse_args()
     paths = args.images or [Path("results/commons") / (key + ".png") for key in photos()]
+    doorway = Path("results/pilot/doorway-crop.png")
+    if not args.images and doorway.is_file():
+        paths.insert(0, doorway)
     args.out.mkdir(parents=True, exist_ok=True)
     outputs = {args.out / f"photo-{i+1}.png" for i in range(len(paths))}
     outputs.update([args.out / "index.html", args.out / "measurements.json"])
@@ -160,6 +164,7 @@ def main():
             row["error"] = str(error)
         else:
             row.update(analyze(image, y))
+            row["trace"] = detect(image)
             row["framing"] = framing_demo(image.size, row["color"])
             if row["framing"]["status"] == "candidate":
                 row["framing"].update(crossing_accent(image, row["framing"]))

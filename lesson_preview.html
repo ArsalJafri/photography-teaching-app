@@ -28,6 +28,7 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 #stage{height:clamp(350px,52vh,640px);position:relative;background:#0c0d0d;border-radius:14px;overflow:hidden}
 #window{position:absolute;overflow:hidden;top:50%;left:50%;transform:translate(-50%,-50%)}
 #photo{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
+#ink,#focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #guide{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(white 55%,transparent 55%) 0 0 / 1px 9px;filter:drop-shadow(0 1px 2px #000)}
 .point{position:absolute;transform:translate(-50%,-50%);width:13px;height:13px;background:var(--paper);border:2px solid #181818;box-shadow:0 0 0 5px #ffffff55;border-radius:50%}
 .point:after{content:attr(data-label);position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;background:#141414df;padding:3px 6px;border-radius:5px}
@@ -60,10 +61,15 @@ details p{font-size:13px;margin:8px 0}
 #strip button[aria-pressed=true],#strip button:hover{opacity:1}
 #strip button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
 #strip button[data-frame=true]:after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:var(--gold);bottom:7px;right:7px;box-shadow:0 0 0 2px #0005}
+#explanation{transition:opacity .35s}
+#explanation[inert]{opacity:0}
+#lesson{position:relative}
+#prompt{position:absolute;top:0;left:0}
+@media(prefers-reduced-motion:reduce){#explanation{transition:none}}
 [hidden]{display:none!important}
 @media(max-width:850px){
  main{padding:0 5vw 20px}header{height:auto;display:grid;grid-template-columns:1fr auto;padding-top:16px;row-gap:10px}
- nav{grid-area:2/1/3/3;height:46px;gap:24px}
+ nav{grid-area:2/1/3/3;height:46px;gap:clamp(9px,4vw,24px)}
  article{grid-template-columns:minmax(0,1fr);gap:25px;margin:20px 0}
  #stage{height:clamp(215px,42vh,440px)}.brand{font-size:23px}.row{gap:10px}
  #stage.wide{height:clamp(160px,45vw,340px)}
@@ -75,25 +81,27 @@ details p{font-size:13px;margin:8px 0}
 <main>
 <header>
 <div class="brand"><span class="iris"></span>Photo Study</div>
-<nav aria-label="Lesson"><button id="framing">Composition</button><button id="color">Color</button><button id="tone">Light</button></nav>
+<nav aria-label="Lesson"><button id="trace">Composition</button><button id="framing">Reframe</button><button id="color">Color</button><button id="tone">Light</button></nav>
 <div class="row"><button class="round" id="prev" aria-label="Previous photo">←</button><span id="count"></span><button class="round" id="next" aria-label="Next photo">→</button></div>
 </header>
 <article>
 <section id="media">
-<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><div id="guide" hidden></div><span class="point" hidden></span><span class="point" hidden></span></div></div>
+<div id="stage"><div id="window"><img id="photo" alt="Current photograph"><img id="focus" alt="" hidden><canvas id="ink" hidden></canvas><div id="guide" hidden></div><span class="point" hidden></span><span class="point" hidden></span></div></div>
 <div class="bar"><span id="state"></span><div class="options"><button id="marks">Show guide</button><button id="original">Original</button></div></div>
 <div class="controls"><button id="play" aria-label="Play comparison">▶</button>
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
 <div class="ends"><button id="from"></button><button id="to"></button></div></div></div>
 </section>
-<section aria-live="polite">
+<section id="lesson" aria-live="polite">
+<div id="prompt" hidden><div class="eyebrow">Look closely</div><h1>Follow <em>the line.</em></h1></div>
+<div id="explanation">
 <div class="eyebrow" id="label"></div><h1 id="title"></h1>
 <p id="watch"></p><p id="takeaway"></p>
 <aside id="practice"><div class="eyebrow">Try it on your phone</div><p id="exercise"></p></aside>
-<details id="details"><summary>See the measurements</summary><p id="numbers"></p></details>
+<details id="details"><summary>See the measurements</summary><p id="numbers"></p></details></div>
 </section>
 </article>
-<div class="filmhead"><b>Photo library</b><span id="legend">Gold dot · framing study</span></div>
+<div class="filmhead"><b>Photo library</b><span id="legend">Gold dot · composition trace</span></div>
 <div id="strip"></div>
 </main>
 <script>
@@ -101,11 +109,71 @@ const rows=/*DATA*/[]
 const get=id=>document.getElementById(id)
 const image=get('photo'), stage=get('stage'), viewport=get('window')
 const slider=get('progress'), points=document.querySelectorAll('.point')
-const modes=['framing','color','tone']
+const modes=['trace','framing','color','tone']
 const available=(row,key)=>row[key]?.status==='candidate'
+rows.sort((a,b)=>Number(available(b,'trace'))-Number(available(a,'trace')))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let index=Math.max(0,rows.findIndex(row=>available(row,'framing')))
+let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
+const ink = get('ink')
+const brush = ink.getContext('2d')
+function drawTrace(demo, scale, t){
+  const path=demo.path
+  const width=viewport.clientWidth, height=viewport.clientHeight
+  const dpi=window.devicePixelRatio || 1
+  if(ink.width!==Math.round(width*dpi) || ink.height!==Math.round(height*dpi)){
+    ink.width=Math.round(width*dpi)
+    ink.height=Math.round(height*dpi)
+  }
+  brush.setTransform(dpi,0,0,dpi,0,0)
+  brush.clearRect(0,0,width,height)
+  if(!t)return
+  const end=t*(path.length-1)
+  const i=Math.floor(end)
+  const a=path[i], b=path[Math.min(i+1,path.length-1)]
+  const x=(a[0]+(b[0]-a[0])*(end-i))*scale
+  const y=(a[1]+(b[1]-a[1])*(end-i))*scale
+  brush.save()
+  brush.beginPath()
+  brush.moveTo(path[0][0]*scale,path[0][1]*scale)
+  for(let j=1;j<=i;j++){
+    brush.lineTo(path[j][0]*scale,path[j][1]*scale)
+  }
+  brush.lineTo(x,y)
+  brush.strokeStyle='white'
+  brush.lineJoin=brush.lineCap='round'
+  brush.lineWidth=width>500?2:1.5
+  brush.shadowColor='rgba(0,0,0,.88)'
+  brush.shadowBlur=4*dpi
+  brush.stroke()
+  if(t<1){
+    brush.beginPath()
+    brush.arc(x,y,3.3,0,2*Math.PI)
+    brush.fillStyle='white'
+    brush.shadowColor='white'
+    brush.shadowBlur=10*dpi
+    brush.fill()
+  }
+  brush.restore()
+}
+
+function emphasizeColor(demo,t,w,h){
+  const focus=get('focus')
+  const masks=demo.areas.map(({rect})=>{
+    const [x,y,r,b]=rect
+    const cx=100*(x+r)/2/w, cy=100*(y+b)/2/h
+    const radius=Math.max(32,(r-x)*viewport.clientWidth/w*3)
+    return 'radial-gradient(circle '+radius+'px at '+cx+'% '+cy+'%, black 25%, transparent)'
+  })
+  focus.style.maskImage=masks.join(',')
+  focus.style.opacity=Math.min(1,4*t,4*(1-t))
+  focus.style.filter='saturate(1.35) brightness(1.1)'
+}
+
+function reveal(show){
+  get('explanation').inert=!show
+  get('prompt').hidden=show
+}
 function render(){
   const row=rows[index]
   if(!mode) return
@@ -127,9 +195,16 @@ function render(){
   image.style.width=w+'px'
   image.style.height=h+'px'
   image.style.transform='translate('+(-x*scale)+'px,'+(-y*scale)+'px) scale('+scale+')'
-  image.style.filter=original||framing?'none':color?'grayscale('+(1-t)+')':'contrast('+(0.35+0.65*t)+')'
+  const tracing=mode==='trace'
+  reveal(!tracing||!playing||t===1)
+  ink.hidden=!tracing||original
+  if(!ink.hidden)drawTrace(demo,scale,t)
+  get('focus').hidden=!color||original
+  if(color&&!original)emphasizeColor(demo,t,w,h)
+  get('marks').hidden=tracing
+  image.style.filter=original||framing||tracing?'none':color?'grayscale('+(1-t)+') contrast('+(0.45+0.55*t)+')':'contrast('+(0.35+0.65*t)+')'
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     t===1?'Original photo':color?'Color · '+Math.round(t*100)+'%':'Contrast · '+Math.round(35+t*65)+'%'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
@@ -138,7 +213,7 @@ function render(){
   get('guide').hidden=!showMarks||!framing||original
   if(framing) get('guide').style.left=demo.positions[1].u*100+'%'
   points.forEach((point,i)=>{
-    point.hidden=!showMarks||original||(framing&&i===1)
+    point.hidden=tracing||!showMarks||original||(framing&&i===1)
     if(framing && i===1)point.hidden=!showMarks||original||!demo.crossing||t<.25
     if(point.hidden)return
     const rect=framing?(i===0?row.color.areas[0].rect:demo.crossing):demo.areas[i].rect
@@ -150,6 +225,7 @@ function render(){
 function pause(){
   cancelAnimationFrame(frame)
   playing=false
+  reveal(true)
   get('play').textContent='▶'
   get('play').setAttribute('aria-label','Play comparison')
 }
@@ -162,17 +238,21 @@ function seek(value){
 function play(){
   if(playing){pause();return}
   original=false
+  if(mode==='trace' && !reduced.matches && slider.value==='1000')slider.value=0
   const start=Number(slider.value)
   if(start===0)direction=1
   if(start===1000)direction=-1
   if(reduced.matches){seek(direction===1?1000:0);return}
   playing=true
+  render()
   get('play').textContent='Ⅱ'
   get('play').setAttribute('aria-label','Pause comparison')
   const begin=performance.now()
   const end=direction===1?1000:0
+  const delay=start===0?(mode==='trace'?800:350):0
+  const duration=(mode==='trace'?3800:2600)*Math.abs(end-start)/1000
   function step(now){
-    const t=Math.min(1,Math.max(0,(now-begin-350)/2200))
+    const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
     slider.value=start+(end-start)*t*t*(3-2*t)
     render()
     if(t<1)frame=requestAnimationFrame(step)
@@ -207,7 +287,17 @@ function lesson(key){
   const [w,h]=row.dimensions
   stage.classList.toggle('wide',w/h>2)
   let title,watch,takeaway,exercise,numbers
-  if(framing){
+  if(key==='trace'){
+    const arch=demo.kind==='arch'
+    title=arch?'A frame <em>inside the frame.</em>':'What gives this view <em>depth?</em>'
+    const lowerShare=Math.round(100*(1-demo.path.reduce((sum,p)=>sum+p[1],0)/demo.path.length/h))
+    watch=arch?'The opening spans about '+Math.round(200*demo.radius/w)+'% of the photo’s width. Notice how the curve wraps around the view but leaves a gap at the bottom.':'The strip below the line fills about '+lowerShare+'% of the picture. Cover it with your hand. Does the scene feel flatter?'
+    takeaway=arch?'The curved edge gives the view beyond it a second border. Hide the line and notice how the space inside still reads as a picture of its own.':'The band below the line has stronger color and less fine detail. That contrast can make the lower band feel closer and give the view beyond it more depth.'
+    exercise=arch?'Stand back from a doorway. Move sideways until the opening surrounds one detail outside. Take a second shot from the threshold and compare what holds your attention.':'Lower your phone until nearby grass or leaves cross the bottom of the view. Focus beyond them. Then raise the phone and see what happens to the sense of distance.'
+    numbers=arch?'The fitted arc follows an inner rim with radius '+Math.round(demo.radius)+' pixels. '+Math.round(demo.support*100)+'% of sampled angles along it show a supporting edge.':'The line follows a change in local color spread. Fine horizontal changes below it average '+Math.round(demo.detail_ratio*100)+'% of those above. Depth is an interpretation.'
+    get('from').textContent='Photo'
+    get('to').textContent='Full trace'
+  } else if(framing){
     const right=demo.positions[1].nearest[0]==='right'
     const edge=right?'left':'right'
     const share=demo.crops[0][2]-demo.crops[0][0]
@@ -227,10 +317,10 @@ function lesson(key){
     const [a,b]=demo.areas
     if(color){
       title='What makes <em>red stand out?</em>'
-      watch='Watch the red detail as color returns. Then drag back to black and white. Can you still find it as quickly?'
+      watch='Watch where red and green return first. Slide back to the muted view. Does the red detail still catch your eye?'
       takeaway='If the detail still stands out in gray, brightness or shape is helping. Color adds another way to separate the detail from the nearby green.'
       exercise='Photograph a red object against leaves. Switch to a black-and-white preview. If the object blends in, change the background until its outline reads in both versions.'
-      numbers='The marked patches have median RGB values of '+a.rgb.join(', ')+' and '+b.rgb.join(', ')+'. The black-and-white view is a simulated preview.'
+      numbers='The marked patches have median RGB values of '+a.rgb.join(', ')+' and '+b.rgb.join(', ')+'. The slider simulates low contrast, then briefly boosts color around the measured patches. Full color shows the original.'
     } else {
       title='Which edges <em>survive?</em>'
       watch='Watch the scene as contrast returns. Drag back and find the outlines you can still follow. Show the points to see a measured bright and dark pair.'
@@ -238,17 +328,20 @@ function lesson(key){
       exercise='Photograph a person against a bright window. Lower contrast in your phone editor. Look for the moment clothing detail fades while the silhouette stays clear.'
       numbers='Median relative luminance on a 0–1 scale is '+a.luminance.toFixed(4)+' and '+b.luminance.toFixed(4)+' in the original patches. The slider simulates display contrast.'
     }
-    get('from').textContent=color?'Black & white':'Low contrast'
+    get('from').textContent=color?'Muted':'Low contrast'
     get('to').textContent=color?'Full color':'Original contrast'
   }
-  get('label').textContent=framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
+  get('label').textContent=key==='trace'?(demo.kind==='arch'?'Composition · Frame within a frame':'Composition · Foreground'):framing?'Composition · Reframing':color?'Color · Separation':'Light · Contrast'
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway
   get('exercise').textContent=exercise
   get('numbers').textContent=numbers
   render()
-  if(!reduced.matches && image.complete && image.naturalWidth)play()
+  if(!reduced.matches){
+    if(image.complete && image.naturalWidth)play()
+    else if(key==='trace')reveal(false)
+  }
 }
 function select(n){
   index=(n+rows.length)%rows.length
@@ -259,7 +352,7 @@ function select(n){
   const item=strip.children[index]
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
   image.onload=null
-  if(row.image)image.src=row.image
+  if(row.image)get('focus').src=image.src=row.image
   lesson(modes.find(k=>available(row,k)))
   if(mode && !image.complete)image.onload=()=>{
     image.onload=null
@@ -269,7 +362,7 @@ function select(n){
 }
 rows.forEach((row,i)=>{
   const b=document.createElement('button')
-  b.dataset.frame=available(row,'framing')
+  b.dataset.frame=available(row,'trace')
   if(row.image){
     const thumb=document.createElement('img')
     thumb.src=row.image
@@ -279,7 +372,7 @@ rows.forEach((row,i)=>{
   b.onclick=()=>select(i)
   get('strip').appendChild(b)
 })
-get('legend').hidden=!rows.some(row=>available(row,'framing'))
+get('legend').hidden=!rows.some(row=>available(row,'trace'))
 for(const key of modes)get(key).onclick=()=>lesson(key)
 get('marks').onclick=()=>{original=false;showMarks=!showMarks;render()}
 get('original').onclick=()=>{pause();original=!original;render()}

@@ -1,0 +1,137 @@
+"""Experimental scene-only contours. Input is an upright, reviewed photo frame."""
+import numpy as np
+from PIL import Image, ImageFilter
+
+
+def circle_votes(gray):
+    """Vote along both gradient normals for possible centers of large circles."""
+    height, width = gray.shape
+    gy, gx = np.gradient(gray)
+    magnitude = np.hypot(gx, gy)
+    y, x = np.nonzero(magnitude > max(3, np.percentile(magnitude, 75)))
+    if not len(x):
+        return []
+    dx = gx[y, x] / magnitude[y, x]
+    dy = gy[y, x] / magnitude[y, x]
+    size = min(height, width)
+    candidates = []
+    for radius in range(round(.17*size), round(.47*size), 2):
+        cx = np.rint(np.concatenate([x+radius*dx, x-radius*dx])).astype(int)
+        cy = np.rint(np.concatenate([y+radius*dy, y-radius*dy])).astype(int)
+        inside = (cx>=radius) & (cx<width-radius) & (cy>=radius) & (cy<height-radius)
+        votes = np.bincount(cy[inside]*width+cx[inside], minlength=height*width)
+        votes = votes.reshape(height, width)
+        # Accumulate a small neighborhood around each candidate.
+        sums = np.pad(votes, 2).cumsum(0).cumsum(1)
+        counts = sums[4:,4:] - sums[4:,:-4] - sums[:-4,4:] + sums[:-4,:-4]
+        j, i = np.unravel_index(counts.argmax(), counts.shape)
+        candidates.append((int(counts[j,i]), float(i)+.5, float(j)+.5, radius))
+    return sorted(candidates, reverse=True)
+
+
+def arc_fit(gray, candidate):
+    _, cx, cy, radius = candidate
+    gy, gx = np.gradient(gray)
+    angles = np.deg2rad(np.arange(0, 360, 2))
+    dx, dy = np.cos(angles), np.sin(angles)
+    for reach in (4, 3, 2):
+        radii = radius + np.arange(-reach, reach+1)[:, None]
+        x = np.rint(cx + radii*dx).astype(int).clip(0, gray.shape[1]-1)
+        y = np.rint(cy + radii*dy).astype(int).clip(0, gray.shape[0]-1)
+        normal = np.abs(gx[y,x]*dx + gy[y,x]*dy)
+        tangent = np.abs(gy[y,x]*dx - gx[y,x]*dy)
+        strength = normal - 2*tangent
+        best = np.argmax(strength, axis=0)
+        hits = strength[best, np.arange(len(angles))] > 4
+        if hits.mean() < .4:
+            return None
+        xx = cx + radii[best[hits],0]*dx[hits]
+        yy = cy + radii[best[hits],0]*dy[hits]
+        matrix = np.column_stack((2*xx, 2*yy, np.ones_like(xx)))
+        cx, cy, constant = np.linalg.lstsq(matrix, xx**2+yy**2, rcond=None)[0]
+        radius = np.sqrt(constant+cx**2+cy**2)
+    return cx, cy, radius, hits
+
+
+def doorway(image):
+    scale = min(1, 320/max(image.size))
+    thumbnail = image.convert("L").resize(tuple(max(2, round(v*scale)) for v in image.size))
+    gray = np.asarray(thumbnail.filter(ImageFilter.GaussianBlur(.8)), dtype=float)
+    fits = []
+    for candidate in circle_votes(gray)[:5]:
+        fit = arc_fit(gray, candidate)
+        if fit is not None:
+            fits.append(fit)
+    # An open arch needs evidence around its sides and top, plus a gap below.
+    arc = np.abs(np.arange(0, 360, 2) - 90) > 30
+    rings = [(x, y, r, hits[arc].mean(), hits[~arc].mean()) for x, y, r, hits in fits
+             if hits[arc].mean() >= .80 and hits[~arc].mean() <= .18]
+    for x, y, r, support, gap in sorted(rings, key=lambda ring: ring[2]):
+        if not any(other > r*1.06 and np.hypot(x-u, y-v) < r*.10 for u,v,other,_,_ in rings):
+            continue
+        # A uniform center cannot establish that there is a view through the arch.
+        yy, xx = np.indices(gray.shape)
+        core = gray[np.hypot(xx-x, yy-y) < .7*r]
+        if core.std() < 12:
+            continue
+        angles = np.deg2rad(np.arange(120,421))
+        path = np.column_stack((x+r*np.cos(angles), y+r*np.sin(angles))) / scale
+        return dict(status="candidate", kind="arch", path=path.round(2).tolist(),
+                    radius=r/scale, support=support, gap_support=gap)
+    return dict(status="withheld", reason="no_supported_arch")
+
+
+def layer_profile(image):
+    """Track a transition toward a more colorful, softer layer at the lower edge."""
+    small = image.resize((192, 144), Image.Resampling.BOX)
+    rgb = np.asarray(small, dtype=float)
+    chroma = np.ptp(rgb, axis=2)
+    gray = np.asarray(small.convert("L"), dtype=float)
+    detail = np.abs(np.diff(gray, axis=1, prepend=gray[:, :1]))
+    # Median pooling keeps isolated strokes from determining the boundary.
+    bands = np.median(chroma.reshape(144, 32, 6), axis=2)
+    cumulative = np.vstack((np.zeros(32), np.cumsum(bands, axis=0)))
+    rows = np.arange(72, 126)
+    signal = (cumulative[rows+9] - 2*cumulative[rows] + cumulative[rows-9]) / 9
+    middle = np.median(signal, axis=1).argmax()
+    line = rows[middle]
+    top = detail[line-18:line-4].mean()
+    bottom = detail[line+5:line+18].mean()
+    return signal, middle, float(np.median(signal[middle])), float(bottom/max(top, .1))
+
+
+def foreground(image):
+    signal, middle, rise, ratio = layer_profile(image)
+    quarters = np.median(signal[middle].reshape(4, 8), axis=1)
+    if rise < 15 or ratio > .85 or min(quarters) < 5:
+        return dict(status="withheld", reason="no_continuous_lower_band")
+
+    # Maximize the local chroma transition with a smoothness cost. No guide
+    # coordinates enter either the path search or the decision to show it.
+    rows = np.arange(max(0, middle-7), min(len(signal), middle+8))
+    evidence = signal[rows].clip(0, 2*rise) / rise
+    cost = (rows[:, None] - rows[None, :])**2 * .12
+    best = evidence[:, 0]
+    parent = []
+    for column in evidence[:, 1:].T:
+        scores = best[:, None] - cost
+        parent.append(scores.argmax(axis=0))
+        best = column + scores.max(axis=0)
+    route = [best.argmax()]
+    for step in reversed(parent):
+        route.append(step[route[-1]])
+    heights = (rows[route[::-1]] + 72) * image.height / 144
+    centers = (np.arange(len(heights)) + .5) * image.width / len(heights)
+    path = [[0, heights[0]], *np.column_stack((centers, heights)).tolist(),
+            [image.width, heights[-1]]]
+    return dict(status="candidate", kind="layer", path=path, chroma_rise=rise,
+                detail_ratio=ratio, quarter_support=quarters.tolist())
+
+
+def detect(image):
+    if min(image.size) < 96:
+        return dict(status="withheld", reason="small_frame")
+    arch = doorway(image)
+    if arch["status"] == "candidate":
+        return arch
+    return foreground(image)
