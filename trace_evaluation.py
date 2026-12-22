@@ -17,6 +17,9 @@ def compare(image, reference, name, variant):
         if name == "mirror":
             path = path[::-1]
             path[:, 0] = image.width - path[:, 0]
+        if len(path) != len(reference["path"]):
+            result["path_size_changed"] = True
+            return result
         distances = np.linalg.norm(path - reference["path"], axis=1)
         result.update(median_pixels=float(np.median(distances)), max_pixels=float(max(distances)))
     return result

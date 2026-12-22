@@ -101,3 +101,19 @@ def test_opening_is_one_continuous_left_to_right_sweep():
     assert y[0] > 110 and y[-1] > 110
     assert np.max(np.hypot(np.diff(x), np.diff(y))) < 2
     assert np.all(np.diff(np.unwrap(np.arctan2(y - 110, x - 160))) > 0)
+
+
+def test_stair_edges_need_two_sides_and_a_landing():
+    from traces import stair_edges
+
+    arc = np.array([[140., 130.], [190., 45.], [240., 130.]])
+    image = Image.new("L", (380, 230), 40)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((140, 130, 239, 159), fill=210)
+    assert np.array_equal(stair_edges(image, arc, 100), arc)
+    draw.polygon([(100, 160), (280, 160), (301, 229), (79, 229)], fill=210)
+    path = stair_edges(image, arc, 100)
+    assert np.array_equal(path[3:-3], arc)
+    assert np.allclose(path[[0, -1]], [[79, 229], [301, 229]], atol=4)
+    draw.rectangle((247, 160, 379, 229), fill=40)
+    assert np.array_equal(stair_edges(image, arc, 100), arc)

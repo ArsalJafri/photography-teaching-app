@@ -53,6 +53,70 @@ def arc_fit(gray, candidate):
     return cx, cy, radius, hits
 
 
+def stair_edges(image, arc, radius):
+    """Continue an open rim only when both jambs, landing and flared sides agree."""
+    gray = np.asarray(image.convert("L"), dtype=float)
+    height, width = gray.shape
+    left, right = arc[[0, -1], 0]
+    start = arc[0, 1]
+    depth = height - 1 - start
+    if not .65 * radius < depth < 2 * radius:
+        return arc
+    delta = max(1, round(.015 * radius))
+    if left < radius + delta or right + radius + delta >= width:
+        return arc
+
+    # Look for a horizontal landing supported on both sides of the opening.
+    rows = np.arange(round(start + .18 * radius), round(start + .45 * radius))
+    offsets = np.arange(round(.06 * radius), round(.32 * radius))
+    sides = []
+    for edge, sign in [(left, -1), (right, 1)]:
+        cols = round(edge) + sign * offsets
+        contrast = gray[rows[:, None]+delta, cols] - gray[rows[:, None]-delta, cols]
+        sides.append(np.median(abs(contrast), axis=1))
+    common = np.minimum(*sides)
+    if common.max() < 15:
+        return arc
+    landing = rows[common.argmax()]
+
+    # Score outward-sloping edges together so the better lit side cannot
+    # compensate for an unsupported line on the other side.
+    def support(x, y):
+        x = np.rint(x).astype(int)
+        d = gray[y, x+delta] - gray[y, x-delta]
+        return np.mean(abs(d).clip(0, 60), axis=-1)
+
+    jamb = np.arange(round(start), landing)
+    edges = []
+    reach = round(.04 * radius)
+    for edge in (left, right):
+        cols = round(edge) + np.arange(-reach, reach+1)
+        scores = support(cols[:, None], jamb)
+        if scores.max() < 10:
+            return arc
+        edges.append(cols[scores.argmax()])
+    left, right = edges
+    y = np.linspace(landing, height-1, min(128, height-landing)).round().astype(int)
+    widths, slopes = np.meshgrid(np.arange(.25, .56, .01), np.arange(.15, .51, .02))
+    spread = widths[..., None] * radius + slopes[..., None] * (y - landing)
+    if spread.max() + delta >= min(left, width-1-right):
+        return arc
+    a, b = support(left-spread, y), support(right+spread, y)
+    paired = np.minimum(a.max(axis=1), b.max(axis=1))
+    if paired.max() < 22:
+        return arc
+    slope = paired.argmax()
+    left_run = spread[slope, a[slope].argmax()]
+    right_run = spread[slope, b[slope].argmax()]
+    if abs(left_run[0] - right_run[0]) > .1 * radius:
+        return arc
+
+    def side(edge, sign, best):
+        return [[edge, landing], [edge+sign*best[0], landing],
+                [edge+sign*best[-1], height-1]]
+    return np.vstack((side(left, -1, left_run)[::-1], arc, side(right, 1, right_run)))
+
+
 def doorway(image):
     scale = min(1, 320/max(image.size))
     thumbnail = image.convert("L").resize(tuple(max(2, round(v*scale)) for v in image.size))
@@ -76,6 +140,7 @@ def doorway(image):
             continue
         angles = np.deg2rad(np.arange(120,421))
         path = np.column_stack((x+r*np.cos(angles), y+r*np.sin(angles))) / scale
+        path = stair_edges(image, path, r/scale)
         return dict(status="candidate", kind="arch", path=path.round(2).tolist(),
                     radius=r/scale, support=support, gap_support=gap)
     return dict(status="withheld", reason="no_supported_arch")

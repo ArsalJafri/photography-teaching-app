@@ -26,7 +26,9 @@ nav button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);gap:4vw;align-items:center;margin:4vh 0}
 #media{min-width:0}
 #stage{height:clamp(350px,52vh,640px);position:relative;background:#0c0d0d;border-radius:14px;overflow:hidden}
-#window{position:absolute;overflow:hidden;top:50%;left:50%;transform:translate(-50%,-50%)}
+#photo.outline{opacity:0}
+@media(prefers-reduced-motion:no-preference){#photo{transition:opacity .28s}}
+#window{background:#080909;position:absolute;overflow:hidden;top:50%;left:50%;transform:translate(-50%,-50%)}
 #photo,#detail{position:absolute;top:0;left:0;display:block;transform-origin:0 0;will-change:transform,filter;pointer-events:none}
 #ink,#focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #guide{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(white 55%,transparent 55%) 0 0 / 1px 9px;filter:drop-shadow(0 1px 2px #000)}
@@ -139,7 +141,7 @@ function drawTrace(demo, scale, t){
   paths.forEach((path,i)=>{
     const elapsed=position-i
     if(elapsed<=0)return
-    const opacity=1-.58*smooth((elapsed-1)/.12)
+    const opacity=1-(showMarks ? .32 : .58)*smooth((elapsed-1)/.12)
     const progress=Math.min(1,elapsed)
     const ramp=.15
     const edge=Math.min(progress,1-progress)
@@ -172,7 +174,7 @@ function strokePath(path,scale,progress,opacity,width,dpi){
   brush.save()
   brush.globalAlpha=opacity
   brush.lineJoin=brush.lineCap='round'
-  const weight=Math.min(2,Math.max(1.6,width/280))
+  const weight=Math.min(2,Math.max(1.6,width/280))*(showMarks ? .8 : 1)
   brush.lineWidth=weight+1.4
   brush.strokeStyle='rgba(0,0,0,.36)'
   brush.shadowColor='rgba(0,0,0,.65)'
@@ -240,7 +242,7 @@ function render(){
   const strength=smooth(t/.25)*(1-smooth((t-.5)/.5))
   image.style.filter='none'
   get('focus').hidden=true
-  if(!original && (studying || showMarks)){
+  if(!original && (studying || (framing && showMarks))){
     const rects=framing?[row.color.areas[0].rect]:demo.areas.map(a=>a.rect)
     if(framing && demo.crossing)rects.push(demo.crossing)
     const amount=showMarks?1:strength
@@ -250,14 +252,14 @@ function render(){
     if(showMarks)image.style.filter=framing?'brightness(.48)':image.style.filter+' brightness(.65)'
     focusAreas(rects,w,h,x,y,scale,showMarks?1:smooth((t-.25)/.22)*Math.min(1,strength*4))
   }
-  get('marks').hidden=tracing
+  image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
   get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?'Line '+Math.ceil(tracePosition(t))+' of 3':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
-  get('marks').setAttribute('aria-pressed',showMarks)
-  get('marks').textContent=framing?(showMarks?'Hide guide':'Show guide'):(showMarks?'Exit focus':'Focus areas')
+  get('marks').setAttribute('aria-pressed',showMarks && !original)
+  get('marks').textContent=tracing?(showMarks&&!original?'With photo':'Outline'):framing?(showMarks&&!original?'Hide guide':'Show guide'):(showMarks&&!original?'Exit focus':'Focus areas')
   get('guide').hidden=!showMarks||!framing||original
   if(framing) get('guide').style.left=demo.positions[1].u*100+'%'
 
@@ -272,14 +274,15 @@ function pause(){
 function seek(value){
   pause()
   original=false
-  if(mode!=='framing')showMarks=false
+  if(mode==='color'||mode==='tone')showMarks=false
+  if(mode==='trace' && Number(value)===0)showMarks=false
   slider.value=value
   render()
 }
 function play(){
   if(playing){pause();return}
   original=false
-  if(mode!=='framing')showMarks=false
+  if(mode==='color'||mode==='tone')showMarks=false
   if(mode!=='framing' && slider.value==='1000' && !reduced.matches)slider.value=0
   if(reduced.matches && (mode==='tone'||mode==='color')){
     const current=Number(slider.value)
@@ -353,6 +356,11 @@ function lesson(key){
     takeaway=arch?'The curved edge gives the view beyond it a second border. Hide the line and notice how the space inside still reads as a picture of its own.':'The band below the line has stronger color and less fine detail. That contrast can make the lower band feel closer and give the view beyond it more depth.'
     exercise=arch?'Stand back from a doorway. Move sideways until the opening surrounds one detail outside. Take a second shot from the threshold and compare what holds your attention.':'Lower your phone until nearby grass or leaves cross the bottom of the view. Focus beyond them. Then raise the phone and see what happens to the sense of distance.'
     numbers=arch?'The fitted arc follows an inner rim with radius '+Math.round(demo.radius)+' pixels. '+Math.round(demo.support*100)+'% of sampled angles along it show a supporting edge.':'The line follows a change in local color spread. Fine horizontal changes below it average '+Math.round(demo.detail_ratio*100)+'% of those above. Depth is an interpretation.'
+    if(arch && demo.path[0][1]===h-1){
+      watch='Start at the left step. Follow its edge up and around the opening, then down the other side. Where does your eye settle inside the curve?'
+      takeaway='The steps draw your eye in. The round opening gives the view beyond a second border, about '+Math.round(200*demo.radius/w)+'% as wide as the photo. Try Outline, then bring the photo back.'
+      numbers+=' The lower segments follow brightness changes on both sides of the opening, across the landing and down the outer edges of the steps.'
+    }
     if(demo.contours){
       const {span,brightness_changes}=demo.contours
       get('cue').innerHTML='Follow <em>each line.</em>'
@@ -443,7 +451,13 @@ rows.forEach((row,i)=>{
 get('legend').hidden=!rows.some(row=>available(row,'trace'))
 for(const key of modes)get(key).onclick=()=>lesson(key)
 get('muted').onclick=()=>seek(250)
-get('marks').onclick=()=>{if(mode!=='framing')pause();original=false;showMarks=!showMarks;render()}
+get('marks').onclick=()=>{
+  if(mode==='color'||mode==='tone')pause()
+  showMarks=original||!showMarks
+  original=false
+  if(mode==='trace' && showMarks && !playing && slider.value==='0')slider.value=1000
+  render()
+}
 get('original').onclick=()=>{pause();original=!original;render()}
 get('play').onclick=play
 get('from').onclick=()=>seek(0)
