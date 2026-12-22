@@ -37,6 +37,10 @@ article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(310px,1fr);ga
 .options{gap:14px;font-size:13px;color:var(--muted)}
 .options button[aria-pressed=true]{color:var(--gold)}
 .controls{gap:15px}
+#timing{display:flex;margin:12px auto 0;width:fit-content;padding:3px;border:1px solid var(--line);border-radius:12px;background:#101111}
+#timing button{color:var(--muted);padding:8px 16px;font-size:13px;border-radius:9px}
+#timing button:hover{color:var(--paper)}
+#timing button[aria-pressed=true]{background:#f2c88322;color:var(--gold)}
 #play{background:var(--gold);color:#1a1a15;border-radius:100%;height:44px;width:44px;flex:none;font-size:17px}
 #play:hover{background:var(--paper)}
 .slider{flex:1}
@@ -91,6 +95,10 @@ details p{font-size:13px;margin:8px 0}
 <div class="controls"><button id="play" aria-label="Play comparison">▶</button>
 <div class="slider"><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Compare views">
 <div class="ends"><button id="from"></button><button id="muted" hidden></button><button id="to"></button></div></div></div>
+<div id="timing" role="group" aria-label="Draw lines" hidden>
+<button id="sequential" aria-pressed="true">One at a time</button>
+<button id="together" aria-pressed="false">All at once</button>
+</div>
 </section>
 <section id="lesson" aria-live="polite">
 <div id="prompt" hidden><div class="eyebrow">Look closely</div><h1 id="cue"></h1></div>
@@ -117,6 +125,7 @@ let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
+let together=false
 const stops=[0,333,667,1000]
 function tracePosition(t){
   const tick=Math.round(t*1000)
@@ -137,21 +146,20 @@ function drawTrace(demo, scale, t){
   if(!t)return
   const extra=demo.contours
   const paths=extra?[extra.span,demo.path,extra.upper]:[demo.path]
-  const position=extra?tracePosition(t):t
+  const position=extra&&!together?tracePosition(t):t
   paths.forEach((path,i)=>{
-    const elapsed=position-i
+    const elapsed=together?t:position-i
     if(elapsed<=0)return
-    const opacity=1-(showMarks ? .32 : .58)*smooth((elapsed-1)/.12)
     const progress=Math.min(1,elapsed)
     const ramp=.15
     const edge=Math.min(progress,1-progress)
     const distance=(edge<ramp?edge*edge/(2*ramp):edge-ramp/2)/(1-ramp)
-    strokePath(path,scale,progress<.5?distance:1-distance,opacity,width,dpi)
+    strokePath(path,scale,progress<.5?distance:1-distance,demo.kind==='layer',width,dpi)
   })
 }
 
 // Draw only the connected prefix. The shadow and white stroke share one tip.
-function strokePath(path,scale,progress,opacity,width,dpi){
+function strokePath(path,scale,progress,landscape,width,dpi){
   const lengths=[]
   let total=0
   for(let i=1;i<path.length;i++){
@@ -172,11 +180,11 @@ function strokePath(path,scale,progress,opacity,width,dpi){
     remaining-=length
   }
   brush.save()
-  brush.globalAlpha=opacity
   brush.lineJoin=brush.lineCap='round'
-  const weight=Math.min(2,Math.max(1.6,width/280))*(showMarks ? .8 : 1)
-  brush.lineWidth=weight+1.4
-  brush.strokeStyle='rgba(0,0,0,.36)'
+  const base=landscape?Math.min(3.6,Math.max(2.4,width/230)):Math.min(2,Math.max(1.6,width/280))
+  const weight=base*(showMarks ? .8 : 1)
+  brush.lineWidth=weight+(landscape?2:1.4)
+  brush.strokeStyle=landscape?'rgba(0,0,0,.48)':'rgba(0,0,0,.36)'
   brush.shadowColor='rgba(0,0,0,.65)'
   brush.shadowBlur=2*dpi
   brush.stroke(line)
@@ -207,6 +215,11 @@ function focusAreas(rects,w,h,x,y,scale,opacity){
 function reveal(show){
   get('explanation').inert=!show
   get('prompt').hidden=show
+}
+function traceLabel(t){
+  if(t===1)return 'All 3 lines'
+  if(together)return 'All 3 · '+Math.round(t*100)+'%'
+  return 'Line '+Math.ceil(tracePosition(t))+' of 3'
 }
 function render(){
   const row=rows[index]
@@ -254,7 +267,7 @@ function render(){
   }
   image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?'Line '+Math.ceil(tracePosition(t))+' of 3':'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(t):'Trace · '+Math.round(t*100)+'%'):framing?'Alternate crop · '+Math.round(100*(demo.anchor[0]-x)/width)+'% across':
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
@@ -289,7 +302,7 @@ function play(){
     seek(current<250||current===1000?250:current<500?500:1000)
     return
   }
-  const sequence=mode==='trace' && rows[index].trace.contours
+  const sequence=mode==='trace' && rows[index].trace.contours && !together
   const start=Number(slider.value)
   if(reduced.matches && sequence){
     seek(stops.find(stop=>stop>start)??0)
@@ -320,6 +333,7 @@ function lesson(key){
   pause()
   direction=1
   mode=key
+  get('timing').hidden=key!=='trace'||!rows[index].trace.contours
   original=false
   showMarks=false
   slider.value=0
@@ -450,6 +464,16 @@ rows.forEach((row,i)=>{
 })
 get('legend').hidden=!rows.some(row=>available(row,'trace'))
 for(const key of modes)get(key).onclick=()=>lesson(key)
+for(const id of ['sequential','together']){
+  get(id).onclick=()=>{
+    together=id==='together'
+    get('sequential').setAttribute('aria-pressed',!together)
+    get('together').setAttribute('aria-pressed',together)
+    pause()
+    slider.value=0
+    play()
+  }
+}
 get('muted').onclick=()=>seek(250)
 get('marks').onclick=()=>{
   if(mode==='color'||mode==='tone')pause()
