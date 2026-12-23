@@ -43,30 +43,31 @@ def run(groups):
     data = {}
     with TemporaryDirectory() as folder:
         paths = {}
-        for folder, images in groups:
+        for predictions, images in groups:
             for name, source in images.items():
-                raw = read(folder / (name+'.json'))
+                raw = read(predictions / (name+'.json'))
                 boats = [p for p in raw['gray'] if p['label'] == 'boat' and p['score'] >= .5]
                 if boats:
                     box = boats[0]['box']
                     data[name] = dict(count=len(boats), box=box, middle=center(box))
                     paths[name] = measure(gray(Image.open(source).convert('RGB')), name, box, Path(folder))
-        subprocess.run(['swift', 'foreground.swift', *(p for p, _ in paths.values())],
-                       check=True)
+        if paths:
+            subprocess.run(['swift', 'foreground.swift', *(p for p, _ in paths.values())],
+                           check=True)
         for name, (path, bounds) in paths.items():
             mask = np.asarray(Image.open(path.with_suffix('.pgm')))
             data[name].update(mask_points(mask, bounds))
     return data
 
 
-def stability():
+def stability(images, predictions):
     rows = {}
     with TemporaryDirectory() as folder:
         paths = {}
-        for name in read(Path('subject_vessels.json')):
-            raw = read(Path('results/vessel-eval-01/raw') / (name + '.json'))
+        for name, source in images.items():
+            raw = read(predictions / (name + '.json'))
             rows[name] = {}
-            im = Image.open(Path('fixtures/vessels-01') / name).convert('RGB')
+            im = Image.open(source).convert('RGB')
             for kind, view in views(im):
                 boats = [p for p in raw[kind] if p['label'] == 'boat' and p['score'] >= .5]
                 rows[name][kind] = dict(count=len(boats))
@@ -74,8 +75,9 @@ def stability():
                     l, t, r, b = boats[0]['box']
                     box = [1-r,t,1-l,b] if kind == 'mirror' else [l,t,r,b]
                     paths[name, kind] = measure(view, name + kind, box, Path(folder))
-        subprocess.run(['swift', 'foreground.swift', *(p for p, _ in paths.values())],
-                       check=True)
+        if paths:
+            subprocess.run(['swift', 'foreground.swift', *(p for p, _ in paths.values())],
+                           check=True)
         for (name, kind), (path, bounds) in paths.items():
             mask = np.asarray(Image.open(path.with_suffix('.pgm')))
             points = mask_points(mask, bounds)
@@ -90,7 +92,9 @@ if __name__ == '__main__':
     root = Path(sys.argv[1])
     root.mkdir(parents=True, exist_ok=False)
     if sys.argv[2] == 'stability':
-        (root/'checks.json').write_text(json.dumps(stability(), indent=2)+'\n')
+        images = {n: Path('fixtures/vessels-01', n) for n in read(Path('subject_vessels.json'))}
+        checks = stability(images, Path('results/vessel-eval-01/raw'))
+        (root/'checks.json').write_text(json.dumps(checks, indent=2)+'\n')
         sys.exit(0)
     if sys.argv[2] == 'new':
         from semantic_study import infer, load_detector
