@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Subject review</title>
+<style>
+*{box-sizing:border-box}body{background:#191918;color:#faf7ed;font:16px/1.4 system-ui;margin:0 auto;padding:16px;max-width:960px}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font:28px Georgia;margin:0}p{margin:10px 0;color:#dedbd1}
+main{display:grid;place-items:center;background:#101010;min-height:35vh;margin:12px 0}
+#frame{position:relative;touch-action:none;cursor:crosshair;user-select:none}
+img{display:block;max-width:100%;max-height:54vh;pointer-events:none}
+#box{position:absolute;border:2px solid #ffcf7a;box-shadow:0 0 0 1px black;pointer-events:none}
+button,textarea{font:inherit;padding:10px;border-radius:6px;color:inherit;border:1px solid #666;background:#292927}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],#next{background:#ffcf7a;color:#171713}
+textarea{width:100%}small{color:#bbb}
+</style>
+<header><h1>What draws your eye?</h1><span id="count"></span></header>
+<section id="review">
+<p>Choose the main subject. Drag a box around its full visible extent, including limbs but excluding separate equipment. For a boat include the hull and rigging. If there’s no clear single subject, choose the last option.</p>
+<main><div id="frame"><img id="photo" alt="Photograph for review"><div id="box" hidden></div></div></main>
+<nav id="choices"><button data-id="P">Person</button><button data-id="B">Boat</button><button data-id="O">Other</button><button data-id="N">No clear single subject</button></nav>
+</section>
+<section id="done" hidden><p>Copy these marks into the chat. They contain only your choices and box coordinates.</p>
+<textarea id="output" readonly rows="6" aria-label="Review marks"></textarea></section>
+<p><small>Local review only. Keep this page open until you’ve copied the marks.</small></p>
+<nav><button id="back">Back</button><button id="next">Next</button></nav>
+<script>
+const photos=PHOTO_DATA;
+const el=id=>document.getElementById(id), frame=el('frame'), box=el('box'), photo=el('photo');
+const answers=photos.map(()=>({kind:'',rect:null})), buttons=[...document.querySelectorAll('[data-id]')];
+let i=0,start=null;
+function render(){
+ const a=answers[i];
+ el('back').disabled=i===0;el('review').hidden=!a;el('done').hidden=!!a;el('next').hidden=!a;
+ el('count').textContent=a?(i+1)+' / '+photos.length:'Review complete';
+ if(!a){el('output').value='Review 01 '+answers.map(v=>v.kind+(v.rect||[]).join(',')).join(' ');return}
+ if(photo.getAttribute('src')!==photos[i])photo.src=photos[i];
+ for(const b of buttons)b.setAttribute('aria-pressed',String(a.kind===b.dataset.id));
+ el('next').disabled=!(a.kind==='N'||(a.kind&&a.rect));
+ el('next').textContent=i===photos.length-1?'Finish':'Next';
+ box.hidden=!a.rect;
+ if(a.rect){const [x,y,r,b]=a.rect;Object.assign(box.style,{left:x/10+'%',top:y/10+'%',width:(r-x)/10+'%',height:(b-y)/10+'%'})}
+}
+for(const b of buttons)b.onclick=()=>{const a=answers[i];a.kind=b.dataset.id;if(a.kind==='N')a.rect=null;render()};
+function coords(e){
+ const r=frame.getBoundingClientRect(),unit=n=>Math.round(Math.max(0,Math.min(1,n))*1000);
+ return [unit((e.clientX-r.left)/r.width),unit((e.clientY-r.top)/r.height)]
+}
+frame.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||!photo.complete)return;
+ frame.setPointerCapture(e.pointerId);start=coords(e)
+};
+frame.onpointermove=e=>{
+ if(!start||!e.isPrimary)return;
+ const [x,y]=start,[r,b]=coords(e),a=answers[i];
+ if(a.kind==='N')a.kind='';
+ a.rect=x===r||y===b?null:[Math.min(x,r),Math.min(y,b),Math.max(x,r),Math.max(y,b)];render()
+};
+frame.onpointerup=e=>{frame.onpointermove(e);start=null};
+frame.onpointercancel=()=>{start=null};
+el('next').onclick=()=>{i++;render()};el('back').onclick=()=>{i--;render()};
+el('output').onclick=e=>e.target.select();render();
+</script></html>
