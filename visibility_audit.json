@@ -1,0 +1,10 @@
+{
+  "t42": ["head only", "Fisher faces away. The cap and back of the head are visible."],
+  "v20": ["head only", "Raised arm obscures the face. Back of head and ear remain visible."],
+  "v23": ["uncertain", "Profile partly visible. Bow hand and visor obscure facial features."],
+  "v37": ["visible face", "Small downward-facing face with discernible features."],
+  "v41": ["visible face", "Eyes and nose visible above microphone."],
+  "b10": ["visible hull", "Low dark hull at water level below canopy, alongside vegetation."],
+  "b38": ["visible hull", "Green hull below windows. Reflection touches lower edge."],
+  "b16": ["uncertain", "Tilted vessel with broken silhouette and exposed supports."]
+}
