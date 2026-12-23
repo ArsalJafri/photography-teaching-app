@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo Study · Subject comparison</title>
+<style>
+*{box-sizing:border-box}body{background:#151616;color:#f4f1e9;font:16px/1.5 system-ui;margin:3vw auto;padding:0 4vw;max-width:1440px}
+h1{font:clamp(32px,4vw,58px) Georgia;margin:.25em 0}h2{font:25px Georgia;margin:0 0 10px}
+p{max-width:79ch;margin:8px 0;color:#c4c6c3}small{letter-spacing:.12em;color:#e9c680}
+nav,fieldset{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:0;border:0;margin:20px 0}
+label{font-size:14px;color:#cfcdc4}select,button{display:block;background:#252727;color:#f4f1e9;border:1px solid #ffffff3d;border-radius:9px;padding:9px 12px;font:16px system-ui}
+button{cursor:pointer}button:hover,select:hover{background:#363837}button:disabled{opacity:.45}
+section{display:grid;grid-template-columns:1fr 1fr;gap:24px}article{min-width:0}
+.stage{background:#0d0e0e;display:grid;place-items:center;height:clamp(320px,45vw,590px)}
+.photo{position:relative;line-height:0;max-width:100%}img{max-width:100%;max-height:clamp(320px,45vw,590px);display:block}
+.box,.mark,.point{position:absolute;pointer-events:none}.box{border:1.5px solid #9ae8ff;box-shadow:0 0 1px #000}
+.mark{border:2px dashed #fcce70;box-shadow:0 0 2px #000}.point{border-radius:100%;width:15px;height:15px;transform:translate(-50%,-50%);border:3px solid #fff;background:#e33850;box-shadow:0 1px 5px #000}
+strong{color:#fcce70}footer{margin:24px 0;padding:18px 0;border-top:1px solid #ffffff29}
+@media(max-width:730px){section{grid-template-columns:1fr}.stage{height:auto}select{max-width:86vw}nav{align-items:end}}
+.fleet{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:24px}
+.fleet .stage{height:255px}.fleet img{max-height:255px}.fleet .point{width:13px;height:13px;border-width:2px}
+.point.centroid{background:#3183c4}.point.dense{background:#16a969}
+</style>
+<small>PHOTO STUDY &nbsp; / &nbsp; LOCAL EXPERIMENT</small>
+<h1>Where does the detector look?</h1>
+<p>Both models saw grayscale. The original is shown for context. A red dot marks the selected point. A dashed gold box shows the focal area marked before testing. Blue boxes show object proposals.</p>
+<nav><button id="prev">← Previous</button><label>Photograph<select id="photo"></select></label><button id="next">Next →</button></nav>
+<fieldset>
+<label>Selection method<select id="method"><option value="combined">Face or boat across four views</option><option value="top">Highest score</option><option value="single">Exactly one object</option></select></label>
+<label>Minimum score<select id="threshold"><option>0.5</option><option>0.35</option><option>0.65</option></select></label>
+<label><input type="checkbox" id="boxes" checked> Objects</label>
+<label><input type="checkbox" id="marks" checked> Focal area</label>
+<label><input type="checkbox" id="original"> Original only</label>
+</fieldset>
+<section id="panels"></section>
+<footer><h2>Direct search for faces and hulls</h2>
+<p id="parts"></p>
+<p>Exploratory Grounding DINO check on one grayscale view. It uses a separate prompt and requires exactly one proposal above the selected cutoff.</p></footer>
+<footer><h2>How to read the comparison</h2>
+<p>Counts cover 18 new scenes, including six with competing subjects. The first three creator examples are excluded. A focal hit means the point lands in the marked area. The category can still be wrong. The confidence scores of the two models are not calibrated to each other.</p>
+<p>The four-view method checks grayscale, JPEG, half size and reflection. A single person must contain a consistent face point. Without a face, the method can use one stable boat box when no people are detected. The other two methods use only the original grayscale image.</p></footer>
+<footer><h2>Where is the hull?</h2>
+<p>Separate test on 12 boat photos. Red marks the center of the highest-scoring boat box. Blue marks the center of the foreground mask. Green marks the center of its densest horizontal strip. Missing points mean the method withheld.</p>
+<p>The gold box is the marked area. Scenes without a gold box have competing boats. Counts here include all boat proposals at 0.50, independently of the settings above.</p></footer>
+<div class="fleet" id="fleet"></div>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const pct=n=>(n*100).toFixed(1)+'%';
+const node=(tag,txt)=>{const x=document.createElement(tag);x.textContent=txt;return x};
+data.rows.forEach((r,i)=>el('photo').add(new Option((i<3?'Creator ':'Trial ')+r.name+' · '+r.title,i)));
+function draw(){
+ const i=el('photo').selectedIndex, r=data.rows[i], t=el('threshold').value, method=el('method').value;
+ el('prev').disabled=i===0;el('next').disabled=i===data.rows.length-1;
+ el('panels').replaceChildren();
+ for(const key of ['r18','dino']){
+  const m=r.models[key], result=m[t][method], boxes=m.boxes.filter(b=>b.score>=Number(t));
+  const panel=node('article',''), stage=node('div',''), frame=node('div',''), img=new Image();
+  panel.append(node('h2',key==='r18'?'RT-DETR R18':'Grounding DINO Tiny'));
+  img.src=r.src;img.alt=r.title;stage.className='stage';frame.className='photo';
+  frame.append(img);stage.append(frame);panel.append(stage);
+  function rect([x,y,u,v],cls){
+   const a=node('span','');a.className=cls;
+   Object.assign(a.style,{left:pct(x),top:pct(y),width:pct(u-x),height:pct(v-y)});frame.append(a);
+  }
+  if(!el('original').checked){
+   if(el('boxes').checked)boxes.forEach(b=>rect(b.box,'box'));
+   if(el('marks').checked&&r.focal)rect(r.focal,'mark');
+   if(result.point){
+    const p=node('span','');p.className='point';p.style.left=pct(result.point[0]);p.style.top=pct(result.point[1]);frame.append(p);
+   }
+  }
+  const verdict=result.point?[result.label,pct(result.point[0])+' across',result.claim?result.claim+' third':'no vertical third',i<3?'diagnostic':r.focal?(result.focal?'focal hit':'outside focal area'):'competing subjects'].join(' · '):'Withheld';
+  panel.append(node('strong',verdict));
+  panel.append(node('p',boxes.length?boxes.slice(0,5).map(b=>b.label+' '+b.score.toFixed(2)).join(' · ')+(boxes.length>5?' + '+(boxes.length-5)+' more':''):'No qualifying box'));
+  const [selected,,hits,ambiguous,correct,wrong]=data.summary[t][method][key];
+  panel.append(node('p',selected+' selections in 18 scenes · '+hits+' focal hits · '+ambiguous+' ambiguous picks · '+correct+' supported and '+wrong+' unsupported vertical claims'));
+  el('panels').append(panel);
+ }
+ const part=r.parts[t];
+ el('parts').textContent=(part.point?part.label+' · '+pct(part.point[0])+' across · '+pct(part.point[1])+' down':'Withheld')+' — '+data.summary[t].parts[2]+' focal hits in 18 scenes.';
+}
+for(const control of document.querySelectorAll('select,input'))control.onchange=draw;
+for(const [id,step] of [['prev',-1],['next',1]])el(id).onclick=()=>{el('photo').selectedIndex+=step;draw()};
+draw();
+for(const row of data.vessels){
+ const card=node('article',''),stage=node('div',''),frame=node('div',''),picture=new Image();
+ picture.src=row.src;picture.alt=row.name;frame.className='photo';stage.className='stage';
+ frame.append(picture);stage.append(frame);card.append(stage);
+ if(row.focal){
+  const [x,y,r,b]=row.focal,mark=node('span','');mark.className='mark';
+  Object.assign(mark.style,{left:pct(x),top:pct(y),width:pct(r-x),height:pct(b-y)});frame.append(mark);
+ }
+ for(const key of ['middle','centroid','dense']){
+  const pt=row.result[key];if(!pt)continue;
+  const dot=node('span','');dot.className='point '+key;
+  dot.style.left=pct(pt[0]);dot.style.top=pct(pt[1]);frame.append(dot);
+ }
+ card.append(node('p',row.name+' · '+(row.focal?'Single target':'Competing boats')+' · '+(row.result.count||0)+' proposals'));
+ el('fleet').append(card);
+}
+</script></html>
