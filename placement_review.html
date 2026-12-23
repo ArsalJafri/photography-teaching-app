@@ -34,12 +34,12 @@ const rows=/*SCENES*/;
 const el=id=>document.getElementById(id);
 const tag=(name,text='')=>{const a=document.createElement(name);a.textContent=text;return a};
 const pct=v=>(100*v).toFixed(2)+'%';
-rows.forEach((r,i)=>el('photo').add(new Option(({semantic:'Mixed',diagnostics:'Creator',vessels:'Vessels'})[r.split]+' · '+r.name,i)));
+rows.forEach((r,i)=>el('photo').add(new Option(({simulation:'Simulated',layers:'Fresh',semantic:'Mixed',diagnostics:'Creator',vessels:'Vessels'})[r.split]+' · '+r.name,i)));
 function draw(){
  const i=el('photo').selectedIndex,scene=rows[i],ref=scene.ref;
  el('back').disabled=i===0;el('next').disabled=i===rows.length-1;
  const vessel=scene.split==='vessels';
- el('model').options[1].disabled=vessel;el('method').options[3].disabled=vessel;
+ el('model').options[1].disabled=!scene.models.dino;el('method').options[3].disabled=vessel;
  if(vessel){el('model').value='r18';if(el('method').value==='prior')el('method').value='stable'}
  const m=el('model').value,k=el('method').value,p=scene.models[m][k];
  el('panels').replaceChildren();

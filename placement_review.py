@@ -20,6 +20,10 @@ def build(folder):
                                path=os.path.relpath(path.resolve(strict=True), folder.resolve()),
                                ref=results['r18'][name]['reference'],
                                models={m: results[m][name] for m in models}))
+    render(folder, scenes)
+
+
+def render(folder, scenes):
     payload = json.dumps(scenes).replace('<', r'\u003c')
     template = Path('placement_review.html').read_text()
     with (folder / 'index.html').open('x') as page:

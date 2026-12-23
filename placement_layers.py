@@ -114,8 +114,12 @@ def methods(split):
 
 
 def evaluate(model, split):
+    return score_dataset(dataset(model, split), split)
+
+
+def score_dataset(records, split):
     rows = {}
-    for name, ref, data, faces, masks in dataset(model, split):
+    for name, ref, data, faces, masks in records:
         row = dict(reference=ref)
         for method in methods(split):
             pick = predict(data, faces, masks, method)
