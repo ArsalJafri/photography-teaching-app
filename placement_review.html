@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo Study · Placement layers</title>
+<style>
+*{box-sizing:border-box}body{margin:3vw auto;max-width:1400px;padding:0 4vw;background:#151616;color:#f4f1e9;font:16px/1.5 system-ui}
+h1,h2{font:clamp(32px,4vw,56px) Georgia;margin:.3em 0}h2{font-size:25px}
+small{color:#edc67c;letter-spacing:.12em}p{max-width:85ch;color:#c7c9c5;margin:8px 0}
+nav{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:24px 0}
+label{font-size:14px}select,button{display:block;font:16px system-ui;padding:10px;border-radius:8px;border:1px solid #ffffff42;background:#272928;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.45}section{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+article{min-width:0}figure{display:grid;place-items:center;background:#0d0e0e;margin:14px 0;height:clamp(300px,40vw,540px)}
+.frame{position:relative;max-width:100%}img{display:block;max-width:100%;max-height:clamp(300px,40vw,540px)}
+i{position:absolute;pointer-events:none}.grid{background:#fff9;box-shadow:0 0 2px #000}
+.mark{border:2px dashed #ffd77d}.pred{border:2px solid #78dcff}
+.dot{transform:translate(-50%,-50%);width:14px;height:14px;background:#78dcff;border:2px solid #111;border-radius:50%;box-shadow:0 0 0 1px white}
+strong{color:#9ce1fa}footer{border-top:1px solid #ffffff30;margin:24px 0;padding-top:14px}
+@media(max-width:740px){section{grid-template-columns:1fr}figure{height:auto}select{max-width:88vw}}
+</style>
+<small>PHOTO STUDY &nbsp; / &nbsp; LOCAL REVIEW</small>
+<h1>Subject and detail</h1>
+<p>A whole subject can sit along a vertical third while a detail falls elsewhere. Gold marks the reviewed area. Blue shows the prediction. The two panels use the same original frame.</p>
+<nav>
+<button id="back">←</button><label>Photograph<select id="photo"></select></label><button id="next">→</button>
+<label>Detector<select id="model"><option value="r18">RT-DETR R18</option><option value="dino">Grounding DINO</option></select></label>
+<label>Selection<select id="method"><option value="stable">Consistent top object</option><option value="top">Highest score</option><option value="single">Only one box</option><option value="prior">Previous combined rule</option></select></label>
+<label><input type="checkbox" id="clean"> Original only</label>
+</nav>
+<section id="panels"></section>
+<footer><p id="summary"></p><p>Mixed and vessel photos are scored separately. Creator examples have no scored labels. Competing scenes have no single marked target. A claim needs the matching subject and placement. A detail also needs a point inside its marked area. The trial uses 4% of frame width or height per axis.</p></footer>
+<script>
+const rows=/*SCENES*/;
+const el=id=>document.getElementById(id);
+const tag=(name,text='')=>{const a=document.createElement(name);a.textContent=text;return a};
+const pct=v=>(100*v).toFixed(2)+'%';
+rows.forEach((r,i)=>el('photo').add(new Option(({semantic:'Mixed',diagnostics:'Creator',vessels:'Vessels'})[r.split]+' · '+r.name,i)));
+function draw(){
+ const i=el('photo').selectedIndex,scene=rows[i],ref=scene.ref;
+ el('back').disabled=i===0;el('next').disabled=i===rows.length-1;
+ const vessel=scene.split==='vessels';
+ el('model').options[1].disabled=vessel;el('method').options[3].disabled=vessel;
+ if(vessel){el('model').value='r18';if(el('method').value==='prior')el('method').value='stable'}
+ const m=el('model').value,k=el('method').value,p=scene.models[m][k];
+ el('panels').replaceChildren();
+ for(const key of ['line','intersection']){
+  const whole=key==='line',a=tag('article'),frame=tag('div'),figure=tag('figure'),img=new Image();
+  img.src=scene.path;img.alt=scene.name;frame.className='frame';frame.append(img);figure.append(frame);
+  a.append(tag('h2',whole?'01   Whole subject · vertical line':'02   Focal detail · intersection'),figure);
+  function overlay(cls,x,y,w,h){const z=tag('i');z.className=cls;Object.assign(z.style,{left:pct(x),top:pct(y),width:w,height:h});frame.append(z)}
+  function box(b,cls){if(b)overlay(cls,b[0],b[1],pct(b[2]-b[0]),pct(b[3]-b[1]))}
+  const xy=whole?(p.box?[(p.box[0]+p.box[2])/2,(p.box[1]+p.box[3])/2]:null):p.point;
+  if(!el('clean').checked){
+   for(const u of [1/3,2/3]){overlay('grid',u,0,'1px','100%');if(!whole)overlay('grid',0,u,'100%','1px')}
+   if(ref)box(whole?ref.subject:ref.detail,'mark');
+   if(whole)box(p.box,'pred');
+   if(xy)overlay('dot',...xy,'14px','14px');
+  }
+  const verdict=p[key]?(p[key]+(whole?' third':' intersection')+(ref?(p[key+'_hit']?' · supported':' · unsupported'):'')):'No claim';
+  a.append(tag('strong',verdict),tag('p',xy?((whole?p.label:'Detail')+' · '+pct(xy[0])+' across'+(whole?'':' · '+pct(xy[1])+' down')):'No qualifying point'));
+  a.append(tag('p',!ref?'Diagnostic only':!ref.subject?'Competing subjects':'Reviewed target · '+(ref[key]||'outside band')));
+  el('panels').append(a);
+ }
+ const group=rows.filter(r=>r.split===scene.split);
+ function metric(key){const picks=group.filter(r=>r.models[m][k][key]);return picks.filter(r=>r.models[m][k][key+'_hit']).length+' supported out of '+picks.length+' claims'}
+ el('summary').textContent=ref?group.length+' photos. Whole subject · '+metric('line')+'. Detail · '+metric('intersection')+'.':'Creator examples are excluded from scores.';
+}
+el('back').onclick=()=>{el('photo').selectedIndex--;draw()};
+el('next').onclick=()=>{el('photo').selectedIndex++;draw()};
+for(const c of document.querySelectorAll('select,input'))c.onchange=draw;
+draw();
+</script></html>
