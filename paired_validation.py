@@ -13,13 +13,13 @@ from semantic_study import infer, load_detector
 SOURCE = Path('fixtures/boats-paired-01')
 
 
-def verify():
-    labels = read(Path('subject_paired.json'))
+def verify(source=SOURCE, labels_path=Path('subject_paired.json'), manifest=Path('paired_validation.sha256')):
+    labels = read(labels_path)
     images = {}
-    for line in Path('paired_validation.sha256').read_text().splitlines():
+    for line in manifest.read_text().splitlines():
         digest, filename = line.split()
         path = Path(filename)
-        if path.parent != SOURCE or path.name in images or sha256(path.read_bytes()).hexdigest() != digest:
+        if path.parent != source or path.name in images or sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError('Invalid validation input')
         with Image.open(path) as image:
             image.thumbnail((240, 240))
