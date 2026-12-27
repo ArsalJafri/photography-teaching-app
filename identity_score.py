@@ -46,9 +46,10 @@ def evaluate(scenes, predictions):
     rows = {}
     for name, scene in scenes.items():
         row = {arm: score(scene, predictions[name][arm]) if predictions[name][arm] is not None
-               else dict(incomplete=predictions[name]['incomplete'][arm]) for arm in ARMS}
+               else {key: predictions[name][key][arm] for key in ('incomplete', 'untested')
+                     if predictions[name].get(key, {}).get(arm)} for arm in ARMS}
         for arm, result in row.items():
-            if 'incomplete' in result:
+            if 'incomplete' in result or 'untested' in result:
                 continue
             result['lost_controls'] = sorted(set(row['retained']['controls'])-set(result['controls']))
         rows[name] = row
@@ -67,8 +68,9 @@ def summarize(scenes, rows):
         review = {}
         for name, scene in scenes.items():
             item = rows[name][arm]
-            if 'incomplete' in item:
-                totals['incomplete'] += 1
+            if 'incomplete' in item or 'untested' in item:
+                # Count each affected scene once. Preserve both view lists in rows.
+                totals['incomplete' if 'incomplete' in item else 'untested'] += 1
                 continue
             totals['complete'] += 1
             reference = rows[name]['retained']

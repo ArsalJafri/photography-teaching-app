@@ -72,7 +72,7 @@ def ask(image, prompt, schema, limit, target):
     return json.loads(choice['message']['content'])
 
 
-def compare(source, data, folder):
+def compare(source, data, folder, *, regions_only=False):
     folder.mkdir(exist_ok=True)
     paths = tracks(data)
     regions = {v: {} for v in VIEWS}
@@ -80,6 +80,7 @@ def compare(source, data, folder):
         for v, (rank, p) in zip(VIEWS, path, strict=True):
             regions[v][rank] = p
     listed, named = {}, {}
+    untested = []
     incomplete = {'listed': [], 'renamed': []}
     for v, image in views(Image.open(source).convert('RGB')):
         if v not in VIEWS:
@@ -87,11 +88,16 @@ def compare(source, data, folder):
         png = folder / (v+'.png')
         if not png.exists():
             image.save(png)
-        result = ask(png, LIST, ARRAY, 4096, folder / (v+'.json'))
-        if result is None:
-            incomplete['listed'].append(v)
+        target = folder / (v+'.json')
+        if regions_only and not target.exists():
+            untested.append(v)
         else:
-            listed[v] = [decode(o, v) for o in result['objects'] if canonical(o['label']) != 'none']
+            result = ask(png, LIST, ARRAY, 4096, target)
+            if result is None:
+                incomplete['listed'].append(v)
+            else:
+                listed[v] = [decode(o, v) for o in result['objects']
+                             if canonical(o['label']) != 'none']
         named[v] = {}
         for rank, p in regions[v].items():
             l, t, r, b = p['box']
@@ -112,9 +118,10 @@ def compare(source, data, folder):
             agreed.add(path[0][0])
     pick = select(data, 'stable')
     return dict(single=[pick] if pick['label'] else [], retained=list(regions['gray'].values()),
-                listed=None if incomplete['listed'] else consistent(listed),
+                listed=None if untested or incomplete['listed'] else consistent(listed),
                 renamed=None if incomplete['renamed'] else [named['gray'][r] for r in sorted(agreed)],
-                gray_list=listed.get('gray'), gray_regions=named['gray'], incomplete=incomplete)
+                gray_list=listed.get('gray'), gray_regions=named['gray'], incomplete=incomplete,
+                untested={'listed': untested})
 
 
 if __name__ == '__main__':
@@ -127,13 +134,13 @@ if __name__ == '__main__':
         with (out/"trial-inputs.json").open("xb") as stream:
             stream.write(manifest)
         infer(load_detector(Path('fixtures/semantic-models/r18')), images, out/'r18')
-    elif command == 'compare':
+    elif command in ('compare', 'regions'):
         if (out/"trial-inputs.json").read_bytes() != manifest:
             raise ValueError("Detector and language inputs differ")
         results = {}
         for name, source in images.items():
             data = json.loads((out/'r18'/(name+'.json')).read_text())
-            results[name] = compare(source, data, out/name)
+            results[name] = compare(source, data, out/name, regions_only=command == "regions")
             print(name, flush=True)
         with (out/'arms.json').open('x') as stream:
             json.dump(results, stream, indent=2)

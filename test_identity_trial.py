@@ -98,3 +98,28 @@ class TestIdentity(unittest.TestCase):
         result = summarize(scenes,rows)
         self.assertEqual(result['listed']['counts'], {'incomplete':1})
         self.assertEqual(result['retained']['counts']['complete'], 1)
+
+    @patch('identity_trial.predict')
+    def test_regions_only_reuses_existing_lists_without_requesting_new_ones(self, predict):
+        import json
+        from identity_score import summarize
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)/'photo.jpg'
+            Image.new('RGB',(100,100)).save(source)
+            folder = Path(tmp)/'out'
+            folder.mkdir()
+            answer = dict(finish_reason='stop', message=dict(content='{"objects":[]}'))
+            (folder/'gray.json').write_text(json.dumps(dict(choices=[answer])))
+            predict.return_value = dict(choices=[dict(finish_reason='stop',
+                                                      message=dict(content='{"label":"phone"}'))])
+            data = {v:[dict(self.phone,score=.8)] for v in VIEWS}
+            row = compare(source,data,folder,regions_only=True)
+            self.assertEqual(predict.call_count,4)
+            self.assertEqual(row['gray_list'], [])
+            self.assertIsNone(row['listed'])
+            self.assertFalse((folder/'mirror.json').exists())
+            scenes = {'a':self.scene}
+            rows = evaluate(scenes,{'a':row})
+            self.assertEqual(rows['a']['listed'], {'untested':list(VIEWS[1:])})
+            self.assertEqual(rows['a']['renamed']['targets'], ['f'])
+            self.assertEqual(summarize(scenes,rows)['listed']['counts'], {'untested':1})
