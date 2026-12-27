@@ -82,3 +82,19 @@ class TestIdentity(unittest.TestCase):
         self.assertEqual(row['counts']['repeats'], 1)
         self.assertEqual(row['review'], {'a':[2]})
         self.assertEqual(row['median_iou_all_matching_boxes'], 1)
+
+    def test_length_limit_is_neither_abstention_nor_clean_negative(self):
+        from identity_score import summarize
+        from identity_trial import ask
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)/'answer.json'
+            target.write_text('{"choices":[{"finish_reason":"length"}]}')
+            self.assertIsNone(ask(None, None, None, 4096, target))
+        scenes = {'a':self.scene}
+        arms = {arm:[] for arm in ARMS}
+        arms.update(listed=None, incomplete={'listed':['jpeg85']})
+        rows = evaluate(scenes,{'a':arms})
+        self.assertEqual(rows['a']['listed'], {'incomplete':['jpeg85']})
+        result = summarize(scenes,rows)
+        self.assertEqual(result['listed']['counts'], {'incomplete':1})
+        self.assertEqual(result['retained']['counts']['complete'], 1)

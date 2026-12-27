@@ -65,6 +65,8 @@ def ask(image, prompt, schema, limit, target):
         with target.open('x') as stream:
             json.dump(response, stream, indent=2)
     choice = json.loads(target.read_text())['choices'][0]
+    if choice['finish_reason'] == 'length':
+        return None
     if choice['finish_reason'] != 'stop':
         raise ValueError(f'Incomplete answer in {target}')
     return json.loads(choice['message']['content'])
@@ -78,6 +80,7 @@ def compare(source, data, folder):
         for v, (rank, p) in zip(VIEWS, path, strict=True):
             regions[v][rank] = p
     listed, named = {}, {}
+    incomplete = {'listed': [], 'renamed': []}
     for v, image in views(Image.open(source).convert('RGB')):
         if v not in VIEWS:
             continue
@@ -85,7 +88,10 @@ def compare(source, data, folder):
         if not png.exists():
             image.save(png)
         result = ask(png, LIST, ARRAY, 4096, folder / (v+'.json'))
-        listed[v] = [decode(o, v) for o in result['objects'] if canonical(o['label']) != 'none']
+        if result is None:
+            incomplete['listed'].append(v)
+        else:
+            listed[v] = [decode(o, v) for o in result['objects'] if canonical(o['label']) != 'none']
         named[v] = {}
         for rank, p in regions[v].items():
             l, t, r, b = p['box']
@@ -93,16 +99,22 @@ def compare(source, data, folder):
                 l, r = 1-r, 1-l
             rect = [round(n*1000) for n in (t,l,b,r)]
             answer = ask(png, REGION.format(rect=rect), NAME, 128, folder / f'{v}-{rank}.json')
+            if answer is None:
+                incomplete['renamed'].append([v, rank])
+                continue
             named[v][rank] = dict(label=canonical(answer['label']), box=p['box'])
     agreed = set()
     for path in paths:
+        if any(rank not in named[v] for v, (rank, _) in zip(VIEWS, path, strict=True)):
+            continue
         labels = {named[v][rank]['label'] for v,(rank, _) in zip(VIEWS, path, strict=True)}
         if len(labels) == 1 and 'none' not in labels:
             agreed.add(path[0][0])
     pick = select(data, 'stable')
     return dict(single=[pick] if pick['label'] else [], retained=list(regions['gray'].values()),
-                listed=consistent(listed), renamed=[named['gray'][r] for r in sorted(agreed)],
-                gray_list=listed['gray'], gray_regions=named['gray'])
+                listed=None if incomplete['listed'] else consistent(listed),
+                renamed=None if incomplete['renamed'] else [named['gray'][r] for r in sorted(agreed)],
+                gray_list=listed.get('gray'), gray_regions=named['gray'], incomplete=incomplete)
 
 
 if __name__ == '__main__':

@@ -45,8 +45,11 @@ def evaluate(scenes, predictions):
         raise ValueError('Incomplete or unexpected scenes')
     rows = {}
     for name, scene in scenes.items():
-        row = {arm: score(scene, predictions[name][arm]) for arm in ARMS}
+        row = {arm: score(scene, predictions[name][arm]) if predictions[name][arm] is not None
+               else dict(incomplete=predictions[name]['incomplete'][arm]) for arm in ARMS}
         for arm, result in row.items():
+            if 'incomplete' in result:
+                continue
             result['lost_controls'] = sorted(set(row['retained']['controls'])-set(result['controls']))
         rows[name] = row
     return rows
@@ -64,6 +67,10 @@ def summarize(scenes, rows):
         review = {}
         for name, scene in scenes.items():
             item = rows[name][arm]
+            if 'incomplete' in item:
+                totals['incomplete'] += 1
+                continue
+            totals['complete'] += 1
             reference = rows[name]['retained']
             target = scene['target']
             totals['negative_scenes'] += int(not scene['positive'])
