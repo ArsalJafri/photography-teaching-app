@@ -52,8 +52,48 @@ def evaluate(scenes, predictions):
     return rows
 
 
+def summarize(scenes, rows):
+    """Report paired changes without treating unmarked objects as errors."""
+    from collections import Counter
+    from statistics import median
+
+    result = {}
+    for arm in ARMS:
+        totals = Counter()
+        overlap_values = []
+        review = {}
+        for name, scene in scenes.items():
+            item = rows[name][arm]
+            reference = rows[name]['retained']
+            target = scene['target']
+            totals['negative_scenes'] += int(not scene['positive'])
+            totals['false_target_scenes'] += int(item['false_target'])
+            totals['abstentions'] += int(item['abstained'])
+            totals['lost_controls'] += len(item['lost_controls'])
+            totals['targets'] += len(item['targets'])
+            totals['controls'] += len(item['controls'])
+            totals['gained_targets'] += len(set(item['targets']) - set(reference['targets']))
+            totals['lost_targets'] += len(set(reference['targets']) - set(item['targets']))
+            for obj in scene['subjects'].values():
+                totals['named_targets' if obj['label'] == target else 'named_controls'] += 1
+            for rank, box in enumerate(item['evidence'], 1):
+                totals['boxes'] += 1
+                totals['repeats'] += int(box['repeat'])
+                if box['hit']:
+                    overlap_values.append(box['iou'])
+                if not box['hit'] or box['repeat'] or len(box['covered']) > 1:
+                    review.setdefault(name, []).append(rank)
+        result[arm] = dict(counts=dict(totals), review=review,
+                           median_iou_all_matching_boxes=median(overlap_values) if overlap_values else None)
+    return result
+
+
 if __name__ == '__main__':
     refs, arms, output = map(Path, sys.argv[1:])
-    rows = evaluate(json.loads(refs.read_text()), json.loads(arms.read_text()))
+    scenes = json.loads(refs.read_text())
+    rows = evaluate(scenes, json.loads(arms.read_text()))
+    summary = summarize(scenes, rows)
     with output.open('x') as stream:
         json.dump(rows, stream, indent=2)
+    with output.with_suffix('.summary.json').open('x') as stream:
+        json.dump(summary, stream, indent=2)

@@ -69,3 +69,15 @@ class TestIdentity(unittest.TestCase):
         self.assertEqual(row['listed'][0]['label'],'sign')
         self.assertEqual(row['retained'][0]['label'],'boat')
         self.assertFalse(row['renamed'])
+
+    def test_paired_summary(self):
+        from identity_score import summarize
+        arms = {arm:[] for arm in ARMS}
+        arms.update(retained=[self.person], listed=[self.phone,self.phone])
+        scenes = {'a':self.scene}
+        row = summarize(scenes,evaluate(scenes,{'a':arms}))['listed']
+        self.assertEqual(row['counts']['gained_targets'], 1)
+        self.assertEqual(row['counts']['lost_controls'], 1)
+        self.assertEqual(row['counts']['repeats'], 1)
+        self.assertEqual(row['review'], {'a':[2]})
+        self.assertEqual(row['median_iou_all_matching_boxes'], 1)
