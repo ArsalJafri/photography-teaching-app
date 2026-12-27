@@ -13,6 +13,8 @@ def table(rows):
     methods = dict(gemma='Gemma',deepgaze='DeepGaze III',foreground='Foreground',
                    majority='Two of three',unanimous='All three',apple='Apple attention',
                    apple_majority='Two of three with Apple replacing DeepGaze',center='Image center')
+    if 'mutual' in next(iter(rows.values()))['support']:
+        methods = {'mutual':'Two-way boxes', **methods}
     data = summarize(rows,'support')
     yes = sum(r['supported'] for r in rows.values())
     total = len(rows)
@@ -28,11 +30,21 @@ def table(rows):
 
 def report(folder):
     d = read(folder/'results.json')
+    nested = (folder/'nested.json').exists()
+    if nested:
+        audit = read(folder/'nested.json')
+        for group, results in audit['groups'].items():
+            for n,record in results['cases'].items():
+                d[group]['cases'][n]['support']['mutual'] = record['flags']['mutual']
     html = controls()
     html.append(f"""</nav><h2>Spatial support across {d['photos']} photos</h2>
     <p>Gemma is the primary check. The vote on each card is a separate comparison.
     {len(d['targets'])} marked vertical targets, {len(d['abstained'])} original abstentions
     and {len(d['filtered'])} lines already withheld by the area check.</p>""")
+    if nested:
+        html[-1] = html[-1].replace('Gemma is the primary check.',
+                                    'The two-way check requires each box to contain the other center.')
+        html.append('<p><a href="nested.json">Two-way results and separate abstention audit</a></p>')
     if 'hashes' not in d:
         html.append('<p>Retrospective transfer check. These earlier batches contributed to area calibration.</p>')
     for group,title in [('rows','Vertical lines'),('non_line_controls','Other subject choices')]:
@@ -44,6 +56,8 @@ def report(folder):
         html.append('<div class="grid">')
         for n,r in rows.items():
             caption = 'Gemma keeps' if r['support']['gemma'] else 'Gemma withholds'
+            if nested:
+                caption += ' · Two-way keeps' if r['support']['mutual'] else ' · Two-way withholds'
             html.append('<section>'+card(folder,n,r,group)+f'<small>{caption}</small></section>')
         html.append('</div>')
     html.append(SCRIPT)
