@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Photo Study · What stands out?</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 5% 32px;max-width:1500px;background:#151716;color:#f8f4eb;font:16px/1.5 system-ui}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:20px 0;font:24px Georgia}small{font:600 12px system-ui;letter-spacing:.12em;color:#edc282}
+progress{display:block;width:100%;height:4px;accent-color:#edc282}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:4vw;padding:4vh 0}
+section{display:grid;place-items:center;background:#0b0d0c;border-radius:12px;min-height:52vh}
+figure{position:relative;margin:0;cursor:crosshair;max-width:100%}
+img{display:block;max-height:68vh;max-width:100%;user-select:none;touch-action:manipulation}
+i{position:absolute;transform:translate(-50%,-50%);background:#f2ca86;color:#111;border:2px solid #181818;border-radius:50%;padding:2px;width:26px;height:26px;font:600 14px/18px system-ui;text-align:center;pointer-events:none}
+h1{font:normal clamp(34px,3.5vw,58px)/1.08 Georgia;letter-spacing:-.04em;margin:15px 0}
+em{color:#edc282}p{color:#d0d1ca;max-width:42ch}button,input{color:inherit;font:inherit;border:1px solid #51544d;background:#1d201e;padding:10px 14px;border-radius:9px}
+button{cursor:pointer}button:hover{border-color:#edc282}button[aria-pressed=true],#next{color:#161715;background:#edc282}
+button:disabled{opacity:.38;cursor:default}input{min-width:0;flex:1}footer{border-top:1px solid #383b36;padding-top:18px}
+.row{margin:10px 0}#choices{display:flex;flex-wrap:wrap;gap:8px}#help{font-size:14px;color:#aaa}
+@media(max-width:820px){main{grid-template-columns:1fr;gap:20px;padding:18px 0}section{min-height:0}img{max-height:45vh}header{font-size:20px}h1{font-size:34px}p{margin:10px 0}footer{position:sticky;bottom:0;background:#151716;padding:12px 0}}
+</style>
+<header>Photo Study <small id="count"></small></header><progress aria-label="Completed photos"></progress>
+<main><section><figure><img alt="Photo for review" draggable="false"></figure></section>
+<aside><small>LOOK CLOSELY</small><h1>What <em>stands out?</em></h1>
+<p>Tap the subject you notice first and give it a short name. If other subjects also help explain how the photo is composed, tap and name each one.</p>
+<div id="marks"></div>
+<div id="choices"><button data-choice="scene">The scene as a whole</button><button data-choice="unsure">Unsure</button></div>
+<p id="help">You can go back to revise. Save your answers at the end. Nothing is uploaded. Closing this page clears unsaved answers.</p>
+</aside></main>
+<footer><button id="back">← Back</button><button id="next">Next →</button></footer>
+<script>
+const photos=PHOTO_DATA, study='STUDY_ID', answers={};
+const $=s=>document.querySelector(s), photo=$('img'), frame=$('figure'), next=$('#next');
+let index=0;
+const current=()=>answers[photos[index].id];
+function complete(a){return a && (a.choice!=='anchors'||(a.anchors.length>0 && a.anchors.every(m=>m.name.trim())))}
+function update(){
+ const bar=$('progress');bar.max=photos.length;bar.value=Object.values(answers).filter(complete).length;
+ next.disabled=!complete(current());next.textContent=index===photos.length-1?'Save answers':'Next →';
+ $('#back').disabled=index===0;
+ for(const b of document.querySelectorAll('[data-choice]')){
+  b.setAttribute('aria-pressed',String(b.dataset.choice===current()?.choice));
+  b.disabled=!!current()?.anchors.length;
+ }
+}
+function render(){
+ $('#count').textContent=String(index+1).padStart(2,'0')+' / '+photos.length;
+ photo.src=photos[index].url;
+ frame.querySelectorAll('i').forEach(m=>m.remove());$('#marks').replaceChildren();
+ for(const [i,m] of (current()?.anchors||[]).entries()){
+  const dot=document.createElement('i');dot.textContent=i+1;dot.style.left=m.point[0]*100+'%';dot.style.top=m.point[1]*100+'%';frame.append(dot);
+  const row=document.createElement('div');row.className='row';
+  const field=document.createElement('input');field.placeholder='Subject '+(i+1);field.setAttribute('aria-label',field.placeholder);
+  field.value=m.name;field.oninput=()=>{m.name=field.value;update()};
+  const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{current().anchors.splice(i,1);render()};
+  row.append(i+1,field,remove);$('#marks').append(row);
+ }
+ update();
+}
+photo.onclick=e=>{
+ const r=photo.getBoundingClientRect(), point=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
+ if(!current()?.anchors.length)answers[photos[index].id]={choice:'anchors',anchors:[]};
+ current().anchors.push({point,name:''});render();$('#marks').lastElementChild.querySelector('input').focus();
+};
+for(const b of document.querySelectorAll('[data-choice]'))b.onclick=()=>{answers[photos[index].id]={choice:b.dataset.choice,anchors:[]};render()};
+$('#back').onclick=()=>{index--;render()};
+next.onclick=()=>{
+ if(index<photos.length-1){index++;render();return}
+ if(!photos.every(p=>complete(answers[p.id])))return;
+ const link=document.createElement('a');link.download=study+'-answers.json';
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({study,answers},null,2)],{type:'application/json'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+render();
+</script></html>
