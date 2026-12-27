@@ -60,7 +60,8 @@ def consistent(data):
 
 def ask(image, prompt, schema, limit, target):
     if not target.exists():
-        response = predict(image, prompt, schema, max_tokens=limit)
+        # Allow slow local decoding for multi-object responses.
+        response = predict(image, prompt, schema, max_tokens=limit, timeout=max(180, limit))
         with target.open('x') as stream:
             json.dump(response, stream, indent=2)
     choice = json.loads(target.read_text())['choices'][0]

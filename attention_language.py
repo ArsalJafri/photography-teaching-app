@@ -9,7 +9,7 @@ SCHEMA = dict(type='object', properties=dict(label=dict(type='string'),
               required=['label','box_2d'],additionalProperties=False)
 
 
-def predict(path, prompt=PROMPT, schema=SCHEMA, *, max_tokens=128):
+def predict(path, prompt=PROMPT, schema=SCHEMA, *, max_tokens=128, timeout=180):
     uri = 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode()
     content = [dict(type='text',text=prompt),dict(type='image_url',image_url=dict(url=uri))]
     payload = dict(model='photo-local',messages=[dict(role='user',content=content)],
@@ -17,7 +17,7 @@ def predict(path, prompt=PROMPT, schema=SCHEMA, *, max_tokens=128):
                    json_schema=dict(name='subject',strict=True,schema=schema)))
     req = Request('http://127.0.0.1:12547/v1/chat/completions',
                   json.dumps(payload).encode(), {'Content-Type':'application/json'})
-    with build_opener(ProxyHandler({})).open(req, timeout=180) as response:
+    with build_opener(ProxyHandler({})).open(req, timeout=timeout) as response:
         return json.load(response)
 
 

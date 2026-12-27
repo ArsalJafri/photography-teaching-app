@@ -50,7 +50,8 @@ class TestIdentity(unittest.TestCase):
     @patch('identity_trial.predict')
     def test_independent_prompts(self, predict):
         import json
-        def reply(image, prompt, schema, max_tokens):
+        def reply(image, prompt, schema, max_tokens, timeout):
+            self.assertGreaterEqual(timeout, max_tokens)
             self.assertNotIn('boat',prompt)
             if 'objects' in schema['properties']:
                 answer = dict(objects=[dict(label='sign',box_2d=[0,0,1000,1000])])
