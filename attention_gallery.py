@@ -65,13 +65,30 @@ def card(folder, name, row, group):
 <b>{name.split('.')[0]} · {title}</b><small>{description}</small>Gemma · {label}</article>"""
 
 
-def page(folder):
-    result = read(folder/'results.json')
+def controls():
     html = [HEAD]
     for key, label in [('deepgaze','DeepGaze III'),('foreground','Foreground'),
                        ('gemma','Gemma'),('apple','Apple attention'),('box','Detector'),('heat','Heatmap')]:
         checked = '' if key=='heat' else 'checked'
         html.append(f'<label style="color:{COLORS.get(key,"#eac080")}"><input type="checkbox" value="{key}" {checked}> {label}</label>')
+    return html
+
+
+SCRIPT = """<script>
+for(const c of document.querySelectorAll('canvas')){
+ const ctx=c.getContext('2d'), im=ctx.createImageData(96,96), data=atob(c.dataset.map);
+ for(let i=0;i<data.length;i++)im.data.set([255,100,35,Math.round(200*Math.sqrt(data.charCodeAt(i)/255))],i*4);
+ ctx.putImageData(im,0,0);
+}
+for(const input of document.querySelectorAll('input'))input.onchange=()=>{
+ for(const el of document.querySelectorAll('.'+input.value))el.classList.toggle('hidden',!input.checked);
+};
+</script></html>"""
+
+
+def page(folder):
+    result = read(folder/'results.json')
+    html = controls()
     html.append('''</nav><h2>What each check would keep</h2>
     <p>15 existing vertical lines and 56 separate subject controls. Higher is better for correct lines
     and matched subjects. Lower is better for unsupported lines and unmatched subjects.
@@ -98,16 +115,7 @@ def page(folder):
         for n,row in result[key]['cases'].items():
             html.append(card(folder,n,row,key))
         html.append('</div></details>' if title else '</div>')
-    html.append("""<script>
-for(const c of document.querySelectorAll('canvas')){
- const ctx=c.getContext('2d'), im=ctx.createImageData(96,96), data=atob(c.dataset.map);
- for(let i=0;i<data.length;i++)im.data.set([255,100,35,Math.round(200*Math.sqrt(data.charCodeAt(i)/255))],i*4);
- ctx.putImageData(im,0,0);
-}
-for(const input of document.querySelectorAll('input'))input.onchange=()=>{
- for(const el of document.querySelectorAll('.'+input.value))el.classList.toggle('hidden',!input.checked);
-};
-</script></html>""")
+    html.append(SCRIPT)
     return ''.join(html)
 
 
