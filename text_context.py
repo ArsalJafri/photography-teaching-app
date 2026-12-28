@@ -1,7 +1,6 @@
 """Ask the local vision model what carries the lettering in a bounded crop."""
 import json
 from pathlib import Path
-import sys
 
 from PIL import Image
 from attention_language import predict
@@ -58,10 +57,26 @@ def cases(root):
             expected=label,box=[l/w,t/h,r/w,b/h])
 
 
-def run(root, out):
+def confirmation_cases(root):
+    from text_confirm import confirmed
+
+    folder = root/'text-confirm-01'
+    data = json.loads((folder/'compare.json').read_text())
+    for name,row in data.items():
+        for rank,p in enumerate(row['confirmed'],1):
+            yield f'confirm-{name}-{rank}',folder/(name+'.jpg'),p
+    folder = root/'text-transfer-03'
+    native,doubled = [json.loads((folder/f'x{s}/scores.json').read_text()) for s in (1,2)]
+    for name,row in native.items():
+        if not row['targets']:
+            for rank,p in enumerate(confirmed(row,doubled[name]),1):
+                yield f'control-{name}-{rank}',folder/(name+'.jpg'),p
+
+
+def run(root, out, selection=cases):
     out.mkdir(exist_ok=True)
     results = {}
-    for key,source,p in cases(root):
+    for key,source,p in selection(root):
         images = ((v,Image.open(source/(v+'.png'))) for v in VIEWS) if source.is_dir() else (
             (v,im) for v,im in views(Image.open(source).convert('RGB')) if v in VIEWS)
         answers = {}
@@ -85,4 +100,9 @@ def run(root, out):
 
 
 if __name__=='__main__':
-    run(Path('results'),Path(sys.argv[1]))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('output',type=Path)
+    parser.add_argument('--confirm',action='store_true')
+    args = parser.parse_args()
+    run(Path('results'),args.output,confirmation_cases if args.confirm else cases)
