@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the signs · Photo Study</title>
+<style>
+:root{color-scheme:dark;--bg:#121514;--ink:#f7f1e5;--muted:#b5bcb6;--mint:#8ee2c9;--line:#363c38;--gold:#ffcf7c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{width:min(1440px,94%);margin:auto;padding:0 0 24px}
+header,nav,.row,.tools,.brand,.status{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{height:78px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.brand{font:24px Georgia,serif;letter-spacing:-.6px}
+.brand svg{color:var(--mint)}
+small,.tag,nav,.status{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.tag{color:var(--mint)}.muted,small,nav,p,footer{color:var(--muted)}
+.brand small{margin-left:8px;padding-left:20px;border-left:1px solid var(--line)}
+button{border:1px solid #464e49;background:none;color:inherit;border-radius:9px;cursor:pointer;
+font:inherit;font-weight:550;min-height:44px;padding:8px 14px;transition:background .15s}
+button:disabled:not(#surface){opacity:.4;cursor:default}
+button:hover:enabled{background:#303733}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+nav button{font-size:21px;padding:0;width:45px}
+nav span{font-variant-numeric:tabular-nums}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:32px;align-items:center}
+.stage{height:clamp(460px,calc(100svh - 270px),850px);display:grid;place-items:center;background:#090b0a;overflow:hidden;border-radius:10px;position:relative}
+#surface{display:block;position:absolute;padding:0;min-height:0;border:none;border-radius:0;cursor:crosshair;touch-action:manipulation}
+#surface:focus-visible{outline-offset:-3px}
+#photo{width:100%;height:100%;display:block;user-select:none}
+#marks,#layers{position:absolute;inset:0;pointer-events:none}
+#marks span,#layers span,#cursor{position:absolute}
+#marks span{transform:translate(-50%,-50%);font:700 12px/23px system-ui;min-width:25px;border:1px solid #101815;border-radius:20px;background:#fff7e5;color:#101815;box-shadow:0 0 0 2px #0006}
+#cursor{width:21px;height:21px;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 2px black;border:2px solid white}
+#cursor:after{content:'';position:absolute;left:7px;top:7px;width:3px;height:3px;background:white;box-shadow:0 0 2px black}
+.ref{outline:2px dashed var(--gold);outline-offset:2px}
+.matched{outline:2px solid #52ffd1;background:#20d6a723;box-shadow:0 0 0 3px #0006}
+.extra{outline:2px solid #ff9fc0}
+aside{padding-right:6px}
+h1{font:clamp(38px,3.4vw,54px)/1.04 Georgia,serif;letter-spacing:-1.8px;margin:12px 0 15px}
+p{margin:10px 0 20px}
+.controls{border-top:1px solid var(--line);padding:16px 0}
+.primary{background:var(--mint);color:#0b241c;width:100%;border:0;padding:14px}
+.primary:hover:enabled{background:#adf6df}
+#undo{border:0;padding:3px 6px;color:var(--mint)}
+#try{width:100%}
+.tabs{display:flex;background:#232925;border-radius:10px;padding:4px}
+.tabs button{flex:1;min-width:0;border:0;font-size:14px;padding:7px}
+.tabs [aria-pressed=true],.tabs [aria-pressed=true]:hover{color:#102122;background:var(--mint)}
+#outcome{font-size:17px;margin:14px 0 8px;font-weight:600}
+label{display:grid;grid-template-columns:1fr 24px 24px;align-items:center;gap:10px;cursor:pointer;min-height:33px;font-size:14px}
+input{grid-column:3;grid-row:1;width:17px;height:17px;accent-color:var(--mint);margin:0}
+label i{grid-column:2;grid-row:1;width:19px;height:12px;border:2px solid var(--mint);margin-left:auto}
+#references+i{border:dashed 2px var(--gold)}
+#extras+i{border-color:#ff9fc0}
+#note{font-size:13px;margin:10px 0 14px}
+#strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;overflow-x:auto;padding:5px 3px 10px;margin-top:18px}
+#strip button{padding:0;border:0;overflow:hidden;border-radius:5px;position:relative;aspect-ratio:1.65;width:100%;opacity:.68}
+#strip button[aria-current=true],#strip button:hover{opacity:1}
+#strip button[aria-current=true]{outline:2px solid var(--mint);outline-offset:2px}
+#strip img{width:100%;height:100%;object-fit:cover;display:block}
+#strip b{position:absolute;bottom:2px;left:4px;color:white;font-size:11px;text-shadow:0 1px 3px #000,0 0 6px #000}
+footer{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-top:8px}
+a{color:inherit;text-underline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:950px){
+.workspace{gap:18px;grid-template-columns:minmax(0,1fr) 265px}
+#strip{grid-template-columns:repeat(12,80px)}
+}
+@media(max-width:760px){
+main{width:92%}header{height:62px;margin-bottom:14px}.brand{font-size:20px;gap:6px}.brand small{display:none}
+nav{gap:7px;font-size:11px}nav button{width:39px}
+.workspace{display:flex;flex-direction:column;gap:15px;align-items:stretch}
+.stage{width:100%;height:auto;aspect-ratio:var(--ratio,1.5);max-height:min(44svh,520px)}aside{padding:0}h1{font-size:34px;margin:5px 0 9px}
+p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
+#strip{margin-top:12px}footer{flex-wrap:wrap}label{min-height:38px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M11 3l7 12M25 5l-7 12M30 18H16M21 29l-7-12M7 27l7-12M2 14h14"/></svg>Photo Study<small>Subject identification</small></div>
+<nav aria-label="Photo navigation"><button id="prev" aria-label="Previous photo">←</button><span id="position"></span><button id="next" aria-label="Next photo">→</button></nav>
+</header>
+<div class="workspace">
+<div class="stage" id="stage">
+<button id="surface" aria-label="Mark a sign. Use arrow keys to move the cursor, Shift for fine steps, and Enter to mark." aria-describedby="help">
+<img id="photo" alt="" draggable="false"><span id="layers"></span><span id="marks"></span><span id="cursor" hidden></span>
+</button>
+</div>
+<aside>
+<div class="tag">Subject study</div>
+<h1>Find the signs</h1>
+<div id="practice">
+<p id="help">Tap each public sign or shop notice, in any order. Leave the photo blank if you see none.</p>
+<div class="controls row"><span id="count" aria-live="polite"></span><button id="undo">Undo</button></div>
+<button class="primary" id="reveal">Compare locations →</button>
+<p style="font-size:13px">Skip screens, vehicle lettering and reflections. Tap a pin to remove it.</p>
+</div>
+<div id="review" hidden>
+<div class="tabs" aria-label="Detection method"><button id="original">Original</button><button id="tiled">Tiles + outline</button></div>
+<div id="outcome" aria-live="polite"></div>
+<label>Your pins<input id="pins" type="checkbox" checked></label>
+<label>Reference lines<input id="references" type="checkbox" checked><i></i></label>
+<label>Matched lettering<input id="matches" type="checkbox" checked><i></i></label>
+<label>Other accepted text<input id="extras" type="checkbox"><i></i></label>
+<p id="note"></p>
+<button id="try">Back to marking</button>
+</div>
+</aside>
+</div>
+<div id="strip" aria-label="Choose a photo"></div>
+<footer><div id="source"></div><span>Offline prototype · Marks last until reload</span></footer>
+</main>
+<script>
+const photos=__PHOTOS__;
+const el=id=>document.getElementById(id);
+const states=photos.map(()=>({pins:[],revealed:false}));
+let index=0,method='tiles',x=.5,y=.5;
+const num=i=>String(i+1).padStart(2,'0');
+const surface=el('surface'),photo=el('photo');
+function fit(){
+ const scale=Math.min(el('stage').clientWidth/photo.naturalWidth,el('stage').clientHeight/photo.naturalHeight);
+ if(!Number.isFinite(scale))return;
+ surface.style.width=photo.naturalWidth*scale+'px';
+ surface.style.height=photo.naturalHeight*scale+'px';
+}
+new ResizeObserver(fit).observe(el('stage'));
+photo.onload=()=>{
+ el('stage').style.setProperty('--ratio',photo.naturalWidth/photo.naturalHeight);
+ fit();
+};
+function place(node,a,b){node.style.left=a*100+'%';node.style.top=b*100+'%'}
+function boxes(list,kind){
+ for(const [l,t,r,b] of list){
+  const box=document.createElement('span');box.className=kind;
+  place(box,l,t);box.style.width=(r-l)*100+'%';box.style.height=(b-t)*100+'%';
+  el('layers').append(box);
+ }
+}
+function render(){
+ const state=states[index],item=photos[index],answer=item[method],n=state.pins.length;
+ el('practice').hidden=state.revealed;el('review').hidden=!state.revealed;
+ el('count').textContent=n===1?'1 pin':n+' pins';
+ el('undo').disabled=!n;
+ el('marks').replaceChildren();el('layers').replaceChildren();
+ if(!state.revealed||el('pins').checked){
+  state.pins.forEach(([a,b],i)=>{
+   const pin=document.createElement('span');pin.textContent=i+1;place(pin,a,b);el('marks').append(pin);
+  });
+ }
+ surface.disabled=state.revealed;
+ surface.style.cursor=state.revealed?'default':'crosshair';
+ el('cursor').hidden=true;
+ if(!state.revealed)return;
+ el('original').setAttribute('aria-pressed',method==='confirmed');
+ el('tiled').setAttribute('aria-pressed',method==='tiles');
+ if(el('matches').checked)boxes(answer.matched,'matched');
+ if(el('references').checked)boxes(item.refs,'ref');
+ if(el('extras').checked)boxes(answer.extras,'extra');
+ el('outcome').textContent=item.subjects?
+  answer.count+' of '+item.subjects+' reference '+(item.subjects===1?'sign':'signs')+' located':
+  (answer.extras.length?'Unmatched lettering':'No sign detected');
+ el('note').textContent=!item.subjects?'This photo has no reference signs.':
+  answer.count===0&&answer.extras.length?'The canal sign’s second line was accepted. The marked line was missed. See Other accepted text for the second line.':
+  'Each sign counts once. Boxes show lettering. Your pins are for comparison only.';
+}
+function show(i){
+ index=(i+photos.length)%photos.length;x=y=.5;
+ photo.src=photos[index].image;
+ el('position').textContent=num(index)+' / '+photos.length;
+ el('source').innerHTML='Photo · '+photos[index].credit;
+ const link=el('source').querySelector('a');
+ link.target='_blank';link.rel='noopener noreferrer';
+ for(const [j,b] of Array.from(el('strip').children).entries())b.setAttribute('aria-current',j===index);
+ const b=el('strip').children[index],strip=el('strip');
+ strip.scrollLeft+=b.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-b.offsetWidth)/2;
+ render();
+}
+function mark(a,b){
+ const pins=states[index].pins,rect=surface.getBoundingClientRect();
+ const hit=pins.findLastIndex(([u,v])=>Math.hypot((a-u)*rect.width,(b-v)*rect.height)<=13);
+ if(hit>=0)pins.splice(hit,1);else pins.push([a,b]);render();
+}
+surface.onclick=e=>{
+ if(e.detail===0){mark(x,y);return}
+ const r=surface.getBoundingClientRect();
+ mark((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+};
+surface.onkeydown=e=>{
+ const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(!delta)return;
+ e.preventDefault();const step=e.shiftKey ? .005 : .04;
+ x=Math.max(0,Math.min(1,x+step*delta[0]));y=Math.max(0,Math.min(1,y+step*delta[1]));
+ place(el('cursor'),x,y);el('cursor').hidden=false;
+};
+surface.onfocus=()=>{
+ if(surface.matches(':focus-visible')){place(el('cursor'),x,y);el('cursor').hidden=false}
+};
+surface.onblur=()=>el('cursor').hidden=true;
+el('undo').onclick=()=>{states[index].pins.pop();render()};
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+el('reveal').onclick=()=>{states[index].revealed=true;render();el(method==='tiles'?'tiled':'original').focus({preventScroll:true})};
+el('try').onclick=()=>{states[index].revealed=false;render();surface.focus({preventScroll:true})};
+el('original').onclick=()=>{method='confirmed';render()};
+el('tiled').onclick=()=>{method='tiles';render()};
+for(const id of ['pins','matches','references','extras'])el(id).onchange=render;
+photos.forEach((item,i)=>{
+ const b=document.createElement('button');b.setAttribute('aria-label','Photo '+(i+1));
+ const thumb=new Image();thumb.src=item.image;thumb.alt='';
+ const label=document.createElement('b');label.textContent=num(i);
+ b.append(thumb,label);b.onclick=()=>show(i);el('strip').append(b);
+});
+show(0);
+</script>
+</html>
