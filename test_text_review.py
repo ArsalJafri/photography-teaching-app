@@ -15,3 +15,18 @@ def test_review_keeps_misses_and_incidental_lines_separate():
     html = photo('sample',row)
     assert '<td>Marked text</td><td>—</td><td>—</td>' in html
     assert 'title="Outside"' in html
+
+
+def test_geometry_is_never_displayed_as_an_ocr_reading():
+    row = dict(region=dict(hit='left'),answers={v:'sign' for v in VIEWS},accepted=True)
+    html = card('example','region',row)
+    assert 'Location only · left' in html and 'Manual' not in html
+
+
+def test_subject_table_keeps_locations_separate_from_exact_text():
+    from text_stress_review import subject_table
+    row = {m:{'oval':dict(located=l,exact=e)} for m,l,e in [
+        ('native',True,True),('confirmed',True,False),('context',False,False)]}
+    html = subject_table({'shop':row})
+    assert html.count('shop · oval')==1
+    assert '<strong>Exact</strong>' in html and '<em>Located</em>' in html and '<td>—</td>' in html

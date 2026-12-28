@@ -13,7 +13,7 @@ def overlay(box, kind, label):
             f'top:{t*100}%;width:{(r-l)*100}%;height:{(b-t)*100}%"></span>')
 
 
-def photo(name,row):
+def photo(name,row,folder='text-confirm-01'):
     lines = []
     boxes = []
     for key,ref in row['targets'].items():
@@ -26,13 +26,18 @@ def photo(name,row):
     scores = ('<table><tr><th>Marked</th><th>Native</th><th>Confirmed</th></tr>'+
               ''.join(lines)+'</table>') if lines else f"Control · {len(row['confirmed'])} confirmed"
     return f"""<article><h3>{escape(name)}</h3><div class="photo">
-    <a href="../text-confirm-01/{name}.jpg/gray.png"><img src="../text-confirm-01/{name}.jpg/gray.png"
+    <a href="../{folder}/{name}.jpg/gray.png"><img src="../{folder}/{name}.jpg/gray.png"
     alt="{escape(name)} grayscale"></a>{''.join(boxes)}</div>{scores}</article>"""
 
 
 def card(folder,key,row):
     region = row['region']
-    label = region['text'] if 'text' in region else 'Manual · expected '+region['expected']
+    if 'expected' in region:
+        label = 'Manual · expected '+region['expected']
+    else:
+        label = region.get('text','Location only')
+        if 'hit' in region:
+            label += ' · '+(region['hit'] or 'unassigned')
     verdict = '<strong>Sign</strong>' if row['accepted'] else '<em>Held</em>'
     views = ' · '.join(f'<a href="../{folder}/{key}-{v}.png">{escape(row["answers"][v])}</a>'
                        for v in VIEWS)
@@ -56,17 +61,19 @@ span{position:absolute;pointer-events:none}.ref{outline:2px dashed #ffcc78}.foun
 table{width:100%;margin-top:1em;text-align:left;font-size:.85em}td,th{width:33%;vertical-align:top}
 .crop{display:grid;place-items:center;height:200px;background:#161918;margin-bottom:1em}
 .crop img{max-height:200px}.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
-</style><body><h1>Lettering in context</h1>
+</style><body><h1>Lettering in context</h1>"""
+INTRO = """
 <p>Six sign photos and six controls. Compare the marked lines with both methods.
 Open a photo for the original gray view. Additional boxes show incidental lettering.
-These are text locations. They do not describe the full subject boundary.</p>
+These are text locations. They do not describe the full subject boundary.</p>"""
+TOGGLES = """
 <input type="checkbox" id="refs" checked><label for="refs"><em>Marked lines</em></label>
 <input type="checkbox" id="found" checked><label for="found"><strong>Confirmed lines</strong></label>"""
 
 
 def render(root):
     data = json.loads((root/'text-confirm-01/compare.json').read_text())
-    html = HEADER+'<section>'+''.join(photo(k,r) for k,r in data.items())+'</section>'
+    html = HEADER+INTRO+TOGGLES+'<section>'+''.join(photo(k,r) for k,r in data.items())+'</section>'
     html += ('<h2>What carries the text?</h2><p>Open each answer to see its crop, in order. '
              + ' · '.join(VIEWS)+'. Only four sign votes pass. Several lines can belong to one object.</p>')
     for folder,groups in [('text-context-02',[('confirm','Confirmed lines'),('control','Screen controls')]),
