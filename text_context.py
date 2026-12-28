@@ -73,7 +73,7 @@ def confirmation_cases(root):
                 yield f'control-{name}-{rank}',folder/(name+'.jpg'),p
 
 
-def run(root, out, selection=cases):
+def run(root, out, selection=cases, cropper=crop):
     out.mkdir(exist_ok=True)
     results = {}
     for key,source,p in selection(root):
@@ -83,7 +83,7 @@ def run(root, out, selection=cases):
         for view,image in images:
             path = out/f'{key}-{view}.png'
             if not path.exists():
-                crop(image,p['box'],view=='mirror').save(path)
+                cropper(image,p['box'],view=='mirror').save(path)
             target = path.with_suffix('.json')
             if not target.exists():
                 response = predict(path,PROMPT,SCHEMA,max_tokens=32)
