@@ -23,12 +23,12 @@ def paired(row):
     return proposals
 
 
-def prepare(folder, marks, manifest='text_transfer_hashes.json', preview_size=(396,300)):
+def prepare(folder, marks, manifest='text_transfer_hashes.json', preview_size=(396,300), sources=Path('fixtures/identity-02')):
     hashes = json.loads(Path(manifest).read_text())
     if hashes.keys()!=marks.keys():
         raise ValueError('Unexpected transfer membership')
     for name,(_,size,*_) in marks.items():
-        source = Path('fixtures/identity-02')/(name+'.jpg')
+        source = sources/(name+'.jpg')
         if sha256(source.read_bytes()).hexdigest()!=hashes[name]:
             raise ValueError(name)
         dst = folder/(name+'.jpg')

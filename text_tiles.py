@@ -58,10 +58,9 @@ def proposals(row):
     return confirmed(row,empty)+additional(row,empty)
 
 
-def detect(binary,folder):
+def detect(binary,folder, references=Path('text_distant.json'), source=Path('results/text-distant-01')):
     folder.mkdir()
-    marks = read(Path('text_distant.json'))
-    source = Path('results/text-distant-01')
+    marks = read(references)
     raw = {}
     for k in marks:
         raw[k] = {v:scan(binary,Image.open(source/(k+'.jpg')/(v+'.png'))) for v in VIEWS}

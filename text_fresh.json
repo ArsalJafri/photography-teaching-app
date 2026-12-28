@@ -1,0 +1,14 @@
+{
+ "england2":["transfer",[396,264],{"fascia.name":[57,21,283,46,"PETER'S FISH FACTORY"],"left.name":[147,168,181,181,"PETER'S"],"middle.job":[189,179,225,192,"HIRING"],"right.food":[230,168,265,183,"CODLING"]},{}],
+ "england8":["transfer",[219,300],{"upper.name":[72,101,165,127,"F.W. COATES"],"middle.name":[49,139,183,168,"COATES BROS"],"lower.name":[62,177,171,202,"P. COATES & SON"]},{}],
+ "rail7":["transfer",[396,297],{"station.name":[24,144,118,168,"ORTON MERE"]},{}],
+ "rail8":["transfer",[396,297],{"station.name":[116,71,314,111,"PEWSEY"]},{"map":[120,131,299,254]}],
+ "roads7":["transfer",[396,297],{"lane.heading":[172,94,235,105,"STAY IN LANE"],"lane.vehicle":[210,122,235,135,"HGV"]},{}],
+ "water7":["transfer",[225,300],{"canal.name":[103,35,119,41,"LEIXLIP"]},{"reflection":[87,242,131,262]}],
+ "mob1":["transfer",[396,264],{},{"screen":[128,28,258,264]}],
+ "mob3":["transfer",[300,300],{},{"screen":[73,9,226,290]}],
+ "van9":["transfer",[396,259],{},{"vehicle":[42,6,379,226]}],
+ "water9":["transfer",[225,300],{},{"boat":[66,137,155,173],"reflection":[66,174,155,212]}],
+ "beam5":["transfer",[396,294],{},{"bridge":[6,44,274,92]}],
+ "ref20":["transfer",[225,300],{},{"glass":[0,0,225,300]}]
+}
