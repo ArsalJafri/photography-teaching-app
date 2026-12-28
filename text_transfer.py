@@ -37,8 +37,9 @@ def prepare(folder, marks):
             if view in VIEWS:
                 image.save(dst/(view+'.png'))
                 if view=='gray':
-                    image.thumbnail((396,300))
-                    if list(image.size)!=size:
+                    preview = image.copy()
+                    preview.thumbnail((396,300))
+                    if list(preview.size)!=size:
                         raise ValueError(name)
 
 
@@ -73,5 +74,11 @@ if __name__=='__main__':
     folder.mkdir()
     marks = json.loads(Path('text_transfer.json').read_text())
     prepare(folder,marks)
+    original = Path('results/text-transfer-01')
+    for name in marks:
+        for view in VIEWS:
+            path = Path(name+'.jpg')/(view+'.png')
+            if (original/path).read_bytes() != (folder/path).read_bytes():
+                raise ValueError(f'Frozen view changed: {path}')
     measure(binary,folder,marks,1)
     measure(binary,folder,marks | json.loads(Path('text_locations.json').read_text()),2)
