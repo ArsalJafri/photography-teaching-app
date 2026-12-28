@@ -23,8 +23,8 @@ def paired(row):
     return proposals
 
 
-def prepare(folder, marks):
-    hashes = json.loads(Path('text_transfer_hashes.json').read_text())
+def prepare(folder, marks, manifest='text_transfer_hashes.json', preview_size=(396,300)):
+    hashes = json.loads(Path(manifest).read_text())
     if hashes.keys()!=marks.keys():
         raise ValueError('Unexpected transfer membership')
     for name,(_,size,*_) in marks.items():
@@ -38,7 +38,7 @@ def prepare(folder, marks):
                 image.save(dst/(view+'.png'))
                 if view=='gray':
                     preview = image.copy()
-                    preview.thumbnail((396,300))
+                    preview.thumbnail(preview_size)
                     if list(preview.size)!=size:
                         raise ValueError(name)
 

@@ -1,0 +1,14 @@
+{
+ "n6":["transfer",[396,264],{"drinks":[306,97,333,102,"ERFRISCHUNGEN"]},{}],
+ "n12":["transfer",[149,266],{"bookshop":[61,185,85,194,"des rêves"]},{}],
+ "n30":["transfer",[355,266],{"let":[119,191,134,198,"To let"]},{}],
+ "nw7":["transfer",[396,264],{"track":[30,75,90,88,"SCAG.com"]},{}],
+ "no2":["transfer",[355,266],{"landing":[299,128,344,134,"AUCILLA LANDING"],"ramp":[306,134,336,138,"BOAT RAMP"]},{}],
+ "hc4":["transfer",[396,264],{"knots":[298,155,319,166,"4 KNOTS"],"limit":[298,167,320,174,"SPEED LIMIT"]},{}],
+ "r4":["transfer",[266,266],{},{}],
+ "touring17":["transfer",[396,263],{},{}],
+ "w21":["transfer",[270,266],{},{}],
+ "b21":["transfer",[396,264],{},{}],
+ "u15":["transfer",[355,266],{},{}],
+ "v13":["transfer",[355,266],{},{}]
+}
