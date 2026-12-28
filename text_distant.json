@@ -1,0 +1,14 @@
+{
+ "n24":["transfer",[640,561],{"left.brand":[6,239,70,260,"WICANDERS"],"square.title":[528,318,550,327,"TRAN"],"round.title":[596,311,620,322,"OMNI"]},{}],
+ "n33":["transfer",[640,480],{"speed.number":[192,260,207,275,"20"],"poster.paint":[458,307,484,320,"PAINT"]},{}],
+ "n9":["transfer",[640,427],{"shop.name":[254,107,313,143,"言几又"]},{}],
+ "dz2":["transfer",[480,640],{"post.fragment":[222,327,272,357,"DANG"]},{}],
+ "nw8":["transfer",[640,427],{"warning.upper":[320,174,343,184,"SLOW"],"warning.lower":[320,193,343,203,"WAKE"],"numbers.top":[337,214,357,236,"02"],"numbers.bottom":[337,236,357,258,"04"]},{}],
+ "no5":["transfer",[480,640],{"railing.top":[201,427,220,453,"NO"],"railing.bottom":[195,449,225,484,"WAKE"]},{}],
+ "u11":["transfer",[476,640],{},{}],
+ "w26":["transfer",[640,429],{},{}],
+ "v10":["transfer",[640,480],{},{}],
+ "r7":["transfer",[480,640],{},{}],
+ "b17":["transfer",[640,427],{},{}],
+ "l20":["transfer",[640,480],{},{}]
+}
