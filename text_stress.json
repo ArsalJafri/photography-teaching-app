@@ -1,0 +1,14 @@
+{
+ "a3":["transfer",[398,597],{"fascia.name":[186,395,217,406,"bulthaup"],"sale.verb":[185,457,217,469,"vendre"]},{}],
+ "s15":["transfer",[398,498],{"oval.label":[72,123,115,136,"HALAL"],"notice.heading":[5,140,73,157,"TAKE AWAY"],"notice.limit":[3,169,74,184,"ONLY 2 PEOPLE"],"delivery.logo":[96,224,126,234,"deliveroo"]},{}],
+ "t33":["transfer",[398,531],{"upper.name":[110,40,301,107,"CGC"],"upper.shop":[110,208,289,246,"取扱店"],"lower.slogan":[97,405,298,432,"世界中から良いものを"],"lower.name":[88,471,308,506,"CGC GROUP"]},{"glass":[330,252,394,353]}],
+ "v15":["transfer",[398,235],{"speed.number":[341,114,358,131,"70"]},{"plate":[151,171,174,183]}],
+ "j6":["transfer",[398,299],{"plaque.title":[69,144,107,153,"Trinity House"],"plaque.last":[159,204,300,214,"The gantry is now a protected Industrial Heritage site."]},{}],
+ "no6":["transfer",[398,265],{"upper.limit":[241,192,275,200,"7 KNOTS"],"lower.wake":[257,209,274,217,"WAKE"]},{}],
+ "l12":["transfer",[398,299],{},{"boat":[135,76,169,91]}],
+ "l7":["transfer",[398,270],{},{"ship":[257,222,316,236]}],
+ "v9":["transfer",[398,228],{},{"case":[289,171,325,181]}],
+ "touring39":["transfer",[398,224],{},{"frame":[131,82,197,104]}],
+ "nw6":["transfer",[398,265],{},{}],
+ "l4":["transfer",[398,224],{},{}]
+}
