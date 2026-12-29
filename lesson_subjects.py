@@ -9,11 +9,12 @@ from PIL import Image
 from candidate_ranks import VIEWS, tracks
 from cross_view_review import select
 from identity_score import score
-from semantic_study import PROMPT, infer, load_detector
+from semantic_study import PROMPT, grounding_detector, infer, load_detector
 
 SOURCE = Path("results/ten-techniques-05")
 MARKS = Path("lesson_subject_marks.json")
 MODELS = ("r18", "dino")
+STUDY_PROMPT = "person. building. bridge. door."
 
 
 def photos():
@@ -68,6 +69,20 @@ def compare(scene, data):
     return results
 
 
+def vocabulary(out):
+    """Run the same lesson vocabulary on every frame, with no per-photo hints."""
+    import torch
+
+    torch.set_num_threads(6)
+    images = photos()
+    saved = json.loads((out / "inputs.json").read_text())
+    if manifest(images) != saved:
+        raise ValueError("Lesson inputs changed")
+    detector = grounding_detector(Path("fixtures/semantic-models/dino"), STUDY_PROMPT)
+    infer(detector, images, out / "study")
+    (out / "study.json").write_text(json.dumps(dict(saved, prompt=STUDY_PROMPT), indent=2))
+
+
 def report(out):
     import os
 
@@ -75,13 +90,18 @@ def report(out):
     marks = json.loads(MARKS.read_text())
     if images.keys() != marks.keys() or manifest(images) != json.loads((out / "inputs.json").read_text()):
         raise ValueError("Lesson inputs changed")
+    models = MODELS
+    if (out / "study").exists():
+        if json.loads((out / "study.json").read_text()) != dict(manifest(images), prompt=STUDY_PROMPT):
+            raise ValueError("Vocabulary inputs changed")
+        models += ("study",)
     rows = {}
     for name, image in images.items():
         with Image.open(image) as im:
             size = im.size
             scene = reference(marks[name], size)
         row = dict(size=size, src=os.path.relpath(image.resolve(), out.resolve()), subjects=scene["subjects"])
-        for model in MODELS:
+        for model in models:
             data = json.loads((out / model / (name + ".json")).read_text())
             row[model] = compare(scene, data)
         rows[name] = row
@@ -89,7 +109,7 @@ def report(out):
     page = Path("lesson_subject_review.html").read_text().replace("__DATA__", payload.replace("<", r"\u003c"))
     (out / "scores.json").write_text(payload)
     (out / "index.html").write_text(page)
-    for model in MODELS:
+    for model in models:
         for arm in ("single", "retained"):
             print(model, arm, sum(len(row[model][arm]["found"]) for row in rows.values()),
                   "of", sum(len(row["subjects"]) for row in rows.values()))
@@ -97,7 +117,7 @@ def report(out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["detect", "report"])
+    parser.add_argument("action", choices=["detect", "report", "vocabulary"])
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    (detect if args.action == "detect" else report)(args.out)
+    {"detect": detect, "report": report, "vocabulary": vocabulary}[args.action](args.out)

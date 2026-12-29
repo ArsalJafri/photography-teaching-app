@@ -26,10 +26,14 @@ summary{cursor:pointer;color:#bcbdb4;font-size:14px}figcaption{margin:10px 0}b{c
 <script>
 const data=__DATA__;
 const get=id=>document.getElementById(id)
+if(Object.values(data)[0].study){
+ get('model').add(new Option('DINO · four classes','study'))
+ get('model').value='study'
+}
 function draw(){
  let count=0,total=0
  const model=get('model').value
- get('note').textContent=model==='dino'?'The prompt includes buildings and people. It omits doors and bridges.':'R18 has a person class. Its vocabulary omits buildings, doors and bridges.'
+ get('note').textContent=model==='study'?'Same prompt on every photo · person, building, bridge, door. Chosen after reviewing these examples.':model==='dino'?'The prompt includes buildings and people. It omits doors and bridges.':'R18 has a person class. Its vocabulary omits buildings, doors and bridges.'
  document.querySelector('main').innerHTML=Object.entries(data).map(([name,row],i)=>{
   const result=row[model][get('arm').value], keys=Object.keys(row.subjects)
   count+=result.found.length; total+=keys.length
@@ -40,14 +44,15 @@ function draw(){
    const [x,y]=row.subjects[key].point
    return `<circle cx="${x*w}" cy="${y*h}" r="${Math.max(w,h)*.006}" stroke="#241b0b" fill="#ffcf72"><title>${key}</title></circle>`
   }).join(''):''
+  const extras=result.evidence.filter(e=>!e.hit || e.repeat).map(e=>e.label+(e.repeat?' (repeat)':''))
   const views=Object.entries(row[model].views).map(([view,items])=>{
-   const entries=items.filter(e=>e.covered.length).map(e=>e.label+' '+e.score.toFixed(2)+' → '+e.covered.join(', '))
+   const entries=items.filter(e=>e.covered.length).map(e=>e.label+' '+e.score.toFixed(3)+' · '+Math.round(100*(e.box[2]-e.box[0])*(e.box[3]-e.box[1]))+'% of frame → '+e.covered.join(', '))
    return '<div>'+view+' · '+(entries.join(' / ')||'—')+'</div>'
   }).join('')
   return `<figure><svg role="img" aria-label="${name}" viewBox="0 0 ${w} ${h}"><image href="${row.src}" width="${w}" height="${h}"/>${boxes}${dots}</svg>
   <figcaption><small>${String(i+1).padStart(2,'0')}　${name}</small><br>
   ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':'No selected subjects'}
-  ${result.missed.length?'　Missed '+result.missed.join(', '):''}</figcaption>
+  ${result.missed.length?'　Missed '+result.missed.join(', '):''}${extras.length?'<br>Review · '+extras.join(', '):''}</figcaption>
   <details><summary>Raw boxes covering marks · before the 0.50 cutoff</summary>${views}</details></figure>`
  }).join('')
  document.querySelector('output').textContent=count+' / '+total+' marked subjects'

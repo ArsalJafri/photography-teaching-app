@@ -42,3 +42,34 @@ def test_unmarked_scene_and_missing_view():
 def test_mark_outside_image():
     with pytest.raises(ValueError):
         reference(MARKS, (70, 50))
+
+
+def test_vocabulary_replay_checks_inputs(tmp_path, monkeypatch):
+    import json
+    import lesson_subjects as study
+    from PIL import Image
+
+    image = tmp_path / "sample.png"
+    Image.new("RGB", (100, 50)).save(image)
+    images = {image.name: image}
+    monkeypatch.setattr(study, "photos", lambda: images)
+    monkeypatch.setattr(study, "MARKS", tmp_path / "marks.json")
+    study.MARKS.write_text(json.dumps({image.name: MARKS}))
+    saved = study.manifest(images)
+    (tmp_path / "inputs.json").write_text(json.dumps(saved))
+    for model in (*study.MODELS, "study"):
+        (tmp_path / model).mkdir()
+        boxes = [person(.1, .3)] if model == "study" else []
+        (tmp_path / model / "sample.png.json").write_text(json.dumps(dict.fromkeys(VIEWS, boxes)))
+    record = tmp_path / "study.json"
+    record.write_text(json.dumps(saved))
+    with pytest.raises(ValueError, match="Vocabulary inputs changed"):
+        study.report(tmp_path)
+    record.write_text(json.dumps(dict(saved, prompt=study.STUDY_PROMPT)))
+    study.report(tmp_path)
+    row = json.loads((tmp_path / "scores.json").read_text())[image.name]
+    assert row["study"]["retained"]["found"] == ["left"]
+    assert row["dino"]["retained"]["found"] == []
+    study.MARKS.write_text("{}")
+    with pytest.raises(ValueError, match="Lesson inputs changed"):
+        study.report(tmp_path)
