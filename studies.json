@@ -1,0 +1,60 @@
+{
+  "l29.png": {
+    "space": {
+      "id": 11, "short": "Space", "label": "Negative space",
+      "cue": "Look below <em>the skier.</em>",
+      "title": "A figure in <em>a field of white.</em>",
+      "watch": "The tracks curl around the skier. Below the bend, the snow stretches to the edge with barely a mark.",
+      "takeaway": "That quiet stretch is negative space. It makes the skier look small and the sweep of the tracks easier to see.",
+      "exercise": "Place a friend near the far edge of an empty court. Tilt down to include more floor and compare their sense of scale.",
+      "numbers": "The guide shades the lower snowfield, then lets it fill the frame again. The boundary marks a region of interest, not a physical edge.",
+      "regions": {"skier": [499, 912, 550, 1036], "snow": [0, 1100, 960, 1444]}
+    }
+  },
+  "doorway-crop.png": {
+    "tone": {
+      "id": 12, "short": "Light", "label": "Light and shadow",
+      "cue": "Watch <em>the walker.</em>",
+      "title": "Light draws <em>the silhouette.</em>",
+      "watch": "The walker’s head stands out against sunlit leaves. The legs nearly disappear against the dark floor.",
+      "takeaway": "A bright background can describe a figure’s outline even when the face falls into shadow.",
+      "exercise": "Photograph a friend in a shady doorway. Shift sideways until their profile clears the doorpost and meets the light.",
+      "numbers": "Median relative luminance runs from 0 for black to 1 for white. The animation changes display contrast.",
+      "regions": {"leaves": [332, 201, 351, 219], "silhouette": [306, 252, 320, 275]}
+    }
+  },
+  "p20.png": {
+    "color": {
+      "id": 13, "short": "Color", "label": "Color analysis",
+      "cue": "Watch the <em>sleeves and hills.</em>",
+      "title": "Red against <em>green.</em>",
+      "watch": "The red sleeves form a broad band across the green terraces. A smaller flash of red sits above the forehead.",
+      "takeaway": "The color contrast separates the sitter from the hillside. The repeated red draws the eye from the sleeves back to the face.",
+      "exercise": "Photograph someone wearing a bright color. Move until a different color fills the background and compare the outline.",
+      "numbers": "Median sRGB values describe the selected areas. The animation restores the surrounding colors for context.",
+      "regions": {"sleeve": [275, 376, 321, 424], "terraces": [668, 369, 725, 413], "other sleeve": [510, 332, 554, 370], "headband flowers": [394, 140, 414, 157]}
+    },
+    "detailStudy": {
+      "id": 15, "short": "Focus", "label": "Focus and depth of field",
+      "cue": "Compare <em>two patterns.</em>",
+      "title": "Where detail <em>holds.</em>",
+      "watch": "Tiny diamonds stay crisp on the headband. Across the hillside, the edges of the terraces look softer.",
+      "takeaway": "Fine detail draws attention to the face. The softer bands still tell us where the sitter is.",
+      "exercise": "Place patterned fabric close to your phone with a garden behind it. Tap the fabric to focus, then tap the garden. Compare both shots.",
+      "numbers": "Both circles enlarge equal spans of the original. Texture and distance also affect visible detail. The aperture and exact depth of field are unknown.",
+      "regions": {"headband": [346, 125, 466, 245], "hillside": [672, 327, 792, 447]}
+    }
+  },
+  "l37.png": {
+    "grade": {
+      "id": 14, "short": "Grading", "label": "Editing and grading · Simulation",
+      "cue": "Watch the <em>horizon.</em>",
+      "title": "Turn down <em>the color.</em>",
+      "watch": "As saturation falls, the orange strip of sky fades into the lavender above it. The dark shoreline still cuts across the water.",
+      "takeaway": "With less color to separate sky and water, the dark shapes in the water carry more of the picture.",
+      "exercise": "Open a sunset in your phone editor. Lower saturation without changing exposure. Compare the sky and the reflections.",
+      "numbers": "This simulation changes only display saturation. The original editing history is unknown.",
+      "saturation": 20
+    }
+  }
+}

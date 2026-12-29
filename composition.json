@@ -1,0 +1,78 @@
+{
+  "l44.png": {
+    "framing": {
+      "id": 6,
+      "short": "Thirds",
+      "label": "Rule of thirds",
+      "cue": "Watch the <em>red house.</em>",
+      "title": "Just past <em>the third.</em>",
+      "watch": "The right grid line cuts through the left side of the red house. Most of the house sits beyond it.",
+      "takeaway": "That off-center placement leaves room for the mountains to stretch across the left side of the frame.",
+      "exercise": "Turn on the grid. Place a building on a vertical line, then just beyond it. Compare how much of the landscape stays in view.",
+      "numbers": "In the 960 × 243 photo, the sampled red wall is centered near (694, 114). That puts it 54 pixels to the right of the vertical third at x = 640. The point marks a detail of the house."
+    },
+    "crop": {
+      "id": 6,
+      "short": "Thirds",
+      "label": "Rule of thirds · Simulated crops",
+      "cue": "Watch the <em>left edge.</em>",
+      "title": "A rhythm <em>of red.</em>",
+      "watch": "The centered crop cuts through the small building on the left. Moving the house to the right third brings that whole building into view.",
+      "takeaway": "Now three red shapes lead across the field, from the small building to the house.",
+      "exercise": "Center one building, then pan left without zooming. Watch what enters at the edge as the building moves to the right.",
+      "numbers": "Both simulated crops measure 528 × 243. The left edge shifts from x = 430 to x = 342, adding 88 pixels on the left and removing 88 on the right. The same red wall moves from 50% to 66.7% across the crop."
+    }
+  },
+  "a27.png": {
+    "trace": {
+      "id": 7,
+      "short": "Leading lines",
+      "label": "Leading lines",
+      "cue": "Start at <em>the bottom.</em>",
+      "title": "A path <em>into the arches.</em>",
+      "watch": "The pale borders of the path start wide apart and draw close beside the two walkers.",
+      "takeaway": "Their narrowing gap leads the eye from the bottom of the frame into the tunnel of palms and arches.",
+      "exercise": "Stand in the middle of a footpath. Tilt down until both edges enter at the bottom, then follow them to see where they lead.",
+      "numbers": "In the 960 × 609 photo, the two guides run from x ≈ 347 and 611 at y ≈ 608 to x ≈ 473 and 498 at y ≈ 500. They stop near the walkers, before the lines would meet."
+    }
+  },
+  "a30.png": {
+    "trace": {
+      "id": 8,
+      "short": "Symmetry",
+      "label": "Symmetry and balance",
+      "cue": "Compare <em>both sides.</em>",
+      "title": "Matched doors, <em>uneven light.</em>",
+      "watch": "The two red doors sit at equal distances from the dashed line. Sunlight catches the left door while the right stays darker.",
+      "takeaway": "The repeated shapes give the courtyard a balanced frame. The bright strip on the left still draws attention.",
+      "exercise": "Center a doorway using the grid. Compare the width of each side, then look for a bright patch that pulls your eye off center.",
+      "numbers": "In the 960 × 709 photo, the door guides at x = 217.5 and 732.5 sit 257.5 pixels to either side of x = 475. The symmetry applies to the guide positions. The lighting and details differ."
+    }
+  },
+  "doorway-crop.png": {
+    "trace": {
+      "id": 9,
+      "short": "Framing",
+      "label": "Framing",
+      "cue": "Follow <em>the line.</em>",
+      "title": "A frame <em>inside the frame.</em>",
+      "watch": "The round opening encloses the walker and a patch of sunlit leaves.",
+      "takeaway": "The wall hides the rest of the garden, so the dark figure stands out against a small circle of green.",
+      "exercise": "Look through a doorway. Shift sideways until a person or object fits inside the opening with a little space around it.",
+      "numbers": "In the 707 × 530 photo, the trace follows the steps and the inner rim of the opening. The curved section has a radius of about 148 pixels. The walker and leaves are inside that boundary."
+    }
+  },
+  "l7.png": {
+    "trace": {
+      "id": 10,
+      "short": "Depth",
+      "label": "Depth and foreground",
+      "cue": "Follow <em>each line.</em>",
+      "title": "Beyond <em>the hill.</em>",
+      "watch": "The golden hill hides the feet of the viaduct. Above the arches, green fields rise toward a blue ridge.",
+      "takeaway": "That overlap puts the hill in front of the bridge. The ridge gives the eye a third layer to travel to.",
+      "exercise": "Lower your phone until a nearby hill or hedge covers the base of a building. Keep a farther skyline visible above it.",
+      "numbers": "Three contours in the 960 × 640 photo mark the viaduct deck, the foreground crest across its supports and the distant skyline. The overlap shows their order. It gives no physical distances."
+    }
+  }
+}

@@ -91,6 +91,16 @@ details p{font-size:13px;margin:8px 0}
  .options{gap:10px} #state,.options{font-size:12px}
 }
 @media(max-width:410px){.brand{font-size:20px;gap:7px}.round{width:31px;height:31px}.iris{width:22px;height:22px}.bar{flex-wrap:wrap}}
+.edition #strip{gap:clamp(6px,1vw,16px)}
+.edition #strip button{flex:1;min-width:96px;aspect-ratio:auto;overflow:visible;text-align:left;opacity:.75;font-size:13px}
+.edition #strip img{aspect-ratio:1.48;height:auto;border-radius:8px;margin-bottom:7px}
+.edition #strip button:is([aria-pressed=true],:hover){color:var(--gold);opacity:1;outline:none}
+.edition #strip button[aria-pressed=true] img{outline:2px solid var(--gold);outline-offset:-2px}
+.edition #strip button:focus-visible{outline:2px solid var(--gold);outline-offset:-1px}
+.edition #strip button[data-frame=true]:after{display:none}
+.edition nav{gap:20px}
+.edition #numbers{white-space:pre-line}
+@media(max-width:850px){.edition #stage.vertical{height:46vh}.edition nav button{font-size:14px}}
 </style>
 <main>
 <header>
@@ -141,9 +151,10 @@ function lessonOrder(row){
   if(row.trace.kind==='symmetry')return 2
   return row.trace.kind==='leading'?1:0
 }
-rows.sort((a,b)=>lessonOrder(a)-lessonOrder(b))
+const edition=!!rows[0]?.study
+if(!edition)rows.sort((a,b)=>lessonOrder(a)-lessonOrder(b))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let index=Math.max(0,rows.findIndex(row=>available(row,'trace')))
+let index=edition?0:Math.max(0,rows.findIndex(row=>available(row,'trace')))
 let mode, playing=false, showMarks=false, original=false, frame=0, direction=1
 const ink = get('ink')
 const brush = ink.getContext('2d')
@@ -166,7 +177,7 @@ function tracePosition(t,count){
   const start=stops[step-1]
   return step-1+(tick-start)/(stops[step]-start)
 }
-function drawTrace(demo, scale, t){
+function clearInk(){
   const {width,height}=viewport.getBoundingClientRect()
   const dpi=window.devicePixelRatio || 1
   if(ink.width!==Math.round(width*dpi) || ink.height!==Math.round(height*dpi)){
@@ -175,6 +186,10 @@ function drawTrace(demo, scale, t){
   }
   brush.setTransform(ink.width/width,0,0,ink.height/height,0,0)
   brush.clearRect(0,0,width,height)
+  return {width,dpi}
+}
+function drawTrace(demo, scale, t){
+  const {width,dpi}=clearInk()
   if(!t)return
   const paths=tracePaths(demo)
   const position=together?t:tracePosition(t,paths.length)
@@ -259,6 +274,50 @@ function traceLabel(demo,t){
   if(together)return label+' · '+Math.round(t*100)+'%'
   return 'Line '+Math.ceil(tracePosition(t,count))+' of '+count
 }
+// Reveal equal spans from the photograph without adding blur or sharpening.
+function compareDetails({areas},scale,t){
+  const {width}=clearInk()
+  const reveal=smooth(t/.85)
+  if(!reveal || !image.naturalWidth)return
+  brush.fillStyle='rgba(0,0,0,'+.38*reveal+')'
+  brush.fillRect(0,0,width,ink.height)
+  for(const {rect:[x,y,r,b]} of areas){
+    const span=r-x, cx=(x+r)*scale/2, cy=(y+b)*scale/2
+    const radius=span*scale/2*(1+1.85*reveal)
+    brush.save()
+    brush.globalAlpha=reveal
+    brush.beginPath()
+    brush.arc(cx,cy,radius,0,Math.PI*2)
+    brush.clip()
+    brush.drawImage(image,x,y,span,span,cx-radius,cy-radius,2*radius,2*radius)
+    brush.strokeStyle='white'
+    brush.lineWidth=3
+    brush.stroke()
+    brush.restore()
+  }
+}
+
+function snowfield(demo,scale,t){
+  const {width}=clearInk()
+  if(!t)return
+  const [person,snow]=demo.areas
+  const [,top,,bottom]=snow.rect
+  const [x,y,r,b]=person.rect
+  const shade=smooth(t/.4)*(1-smooth((t-.52)/.48))
+  const edge=(bottom-(bottom-top)*shade)*scale
+  brush.fillStyle='rgba(10,12,15,.86)'
+  brush.fillRect(0,edge,width,bottom*scale-edge)
+  brush.strokeStyle='rgba(255,255,255,'+shade+')'
+  brush.lineWidth=1.3
+  brush.beginPath()
+  brush.moveTo(0,edge)
+  brush.lineTo(width,edge)
+  brush.stroke()
+  brush.beginPath()
+  brush.arc((x+r)*scale/2,(y+b)*scale/2,(b-y)*scale*.7,-Math.PI/2,Math.PI*(2*smooth(t/.38)-.5))
+  brush.stroke()
+}
+
 function render(){
   const row=rows[index]
   if(!mode) return
@@ -287,14 +346,18 @@ function render(){
   detail.style.transform=image.style.transform
   const tracing=mode==='trace'
   reveal(!playing || (crop && direction===-1 ? t===0 : t===1))
-  ink.hidden=!tracing||original
-  if(!ink.hidden)drawTrace(demo,scale,t)
+  const overlay=tracing?drawTrace:mode==='space'?snowfield:mode==='detailStudy'?compareDetails:null
+  ink.hidden=!overlay||original
+  if(!ink.hidden)overlay(demo,scale,t)
   const studying=color||mode==='tone'
   // First quarter fades the photo down. The sampled neighborhoods return first.
   const strength=smooth(t/.25)*(1-smooth((t-.5)/.5))
   image.style.filter='none'
   get('focus').hidden=true
-  if(thirds && !original){
+  const saturation=mode==='grade'?100-(100-row.study.saturation)*t:100
+  if(mode==='grade' && !original){
+    image.style.filter='saturate('+saturation+'%)'
+  }else if(thirds && !original){
     // Draw the grid in photo coordinates, then reveal the sampled area.
     const emphasis=showMarks?1:smooth((t-.42)/.28)*(1-smooth((t-.82)/.18))
     if(emphasis>0){
@@ -315,6 +378,11 @@ function render(){
   slider.style.setProperty('--pos',t*100+'%')
   get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?(thirds&&t===0?'Full photo':'Red · '+(100*(demo.anchor[0]-x)/width).toFixed(1)+'% across'):
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
+  if(!original && t>0){
+    if(mode==='grade')get('state').textContent='Simulation · '+Math.round(saturation)+'% saturation'
+    if(mode==='space')get('state').textContent=t===1?'Full snowfield':t<.4?'Covering the snow':t<=.52?'Snow covered':'Restoring space'
+    if(mode==='detailStudy')get('state').textContent='Detail · '+(1+1.85*smooth(t/.85)).toFixed(1)+'×'
+  }
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
   get('marks').setAttribute('aria-pressed',showMarks && !original)
@@ -347,6 +415,10 @@ function play(){
   if(mode==='color'||mode==='tone'||mode==='framing')showMarks=false
   if(mode!=='crop' && slider.value==='1000' && !reduced.matches)slider.value=0
   if(mode==='framing' && slider.value==='0')gridVisible=true
+  if(reduced.matches && mode==='space'){
+    seek(slider.value==='0'?450:slider.value==='450'?1000:0)
+    return
+  }
   if(reduced.matches && (mode==='tone'||mode==='color')){
     const current=Number(slider.value)
     seek(current<250||current===1000?250:current<500?500:1000)
@@ -368,7 +440,7 @@ function play(){
   const begin=performance.now()
   const end=direction===1?1000:0
   const delay=start===0?800:0
-  const durationMs={trace:3800*count,framing:3800,crop:2600,color:4600,tone:4600}
+  const durationMs={trace:3800*count,framing:3800,crop:2600,color:4600,tone:4600,grade:3800,detailStudy:3800,space:4800}
   const duration=durationMs[mode]*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
@@ -380,6 +452,31 @@ function play(){
   }
   frame=requestAnimationFrame(step)
 }
+function presentStudy(row,key){
+  const copy=key==='crop'?row.crop:row.study
+  for(const field of ['cue','title'])get(field).innerHTML=copy[field]
+  for(const field of ['watch','takeaway','exercise','label'])get(field).textContent=copy[field]
+  const [w,h]=row.dimensions
+  const notes=['Reviewed example · '+row.name+' · '+w+' × '+h,copy.numbers]
+  if(key==='color'||key==='tone'){
+    for(const {label,rect,rgb,luminance} of row[key].areas){
+      const value=key==='color'?'RGB ('+rgb.join(', ')+')':luminance.toFixed(3)
+      notes.push(label+' · '+value+' · ('+rect.join(', ')+') px')
+    }
+  }
+  get('numbers').textContent=notes.join('\n')
+  const ends={space:'Full snowfield',grade:copy.saturation+'% saturation',detailStudy:'Compare details'}
+  if(ends[key]){
+    get('from').textContent='Photo'
+    get('to').textContent=ends[key]
+  }
+  get('marks').hidden=!!ends[key]
+  get('muted').hidden=!['color','tone','space'].includes(key)
+  if(key==='space')get('muted').textContent='Cover snow'
+  stage.classList.toggle('vertical',h>w)
+  image.alt=copy.watch
+}
+
 function lesson(key){
   pause()
   direction=1
@@ -396,7 +493,7 @@ function lesson(key){
   slider.value=0
   const row=rows[index]
   get('details').open=false
-  for(const k of modes){
+  if(!edition)for(const k of modes){
     get(k).hidden=!available(row,k)
     get(k).setAttribute('aria-pressed',k===(crop?'framing':key))
   }
@@ -418,6 +515,19 @@ function lesson(key){
   get('muted').textContent=color?'Muted':'Low contrast'
   get('cue').innerHTML=key==='trace'?'Follow <em>the line.</em>':color?'Where does <em>color return?</em>':'Watch <em>the light.</em>'
   stage.classList.toggle('wide',w/h>2)
+  if(edition){
+    if(framing)get('guide').dataset.target=demo.anchor[0]<w/2?'left':'right'
+    get('from').textContent=crop?'Centered':'Photo'
+    get('to').textContent=crop?'Right third':framing?'Full grid':key==='trace'?(demo.contours?'All lines':'Full trace'):color?'Full color':'Original contrast'
+    presentStudy(row,key)
+  }else presentAutomatic(row,key,demo,w,h,framing,crop,color)
+  render()
+  if(!reduced.matches){
+    if(image.complete && image.naturalWidth)play()
+    else reveal(false)
+  }
+}
+function presentAutomatic(row,key,demo,w,h,framing,crop,color){
   let title,watch,takeaway,exercise,numbers
   if(key==='trace' && demo.kind==='symmetry'){
     const [axis,left,right]=tracePaths(demo)
@@ -523,12 +633,8 @@ function lesson(key){
   get('takeaway').textContent=takeaway
   get('exercise').textContent=exercise
   get('numbers').textContent=numbers
-  render()
-  if(!reduced.matches){
-    if(image.complete && image.naturalWidth)play()
-    else reveal(false)
-  }
 }
+
 function select(n){
   index=(n+rows.length)%rows.length
   const row=rows[index]
@@ -539,7 +645,23 @@ function select(n){
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
   image.onload=null
   if(row.image)get('detail').src=image.src=row.image
-  lesson(modes.find(k=>available(row,k)))
+  if(edition && document.querySelector('nav').dataset.image!==row.image){
+    const nav=document.querySelector('nav')
+    nav.dataset.image=row.image
+    nav.replaceChildren()
+    rows.forEach((other,i)=>{
+      if(other.image!==row.image)return
+      const button=document.createElement('button')
+      button.textContent=other.study.short
+      button.dataset.index=i
+      button.onclick=()=>select(i)
+      nav.append(button)
+    })
+  }
+  if(edition)for(const button of document.querySelectorAll('nav button')){
+    button.setAttribute('aria-pressed',Number(button.dataset.index)===index)
+  }
+  lesson(row.mode||modes.find(k=>available(row,k)))
   if(mode && !image.complete)image.onload=()=>{
     image.onload=null
     render()
@@ -555,11 +677,26 @@ rows.forEach((row,i)=>{
     thumb.alt='Photo '+(i+1)
     b.appendChild(thumb)
   }else b.textContent='Unavailable'
-  b.onclick=()=>select(i)
+  if(edition){
+    b.firstChild.alt=''
+    b.append(row.study.short)
+    b.setAttribute('aria-label',row.study.label)
+  }
+  b.onclick=()=>{
+    select(i)
+    if(edition && stage.getBoundingClientRect().top<0)window.scrollTo(0,0)
+  }
   get('strip').appendChild(b)
 })
 get('legend').hidden=!rows.some(row=>available(row,'trace'))
-for(const key of modes)get(key).onclick=()=>lesson(key)
+if(edition){
+  document.body.classList.add('edition')
+  get('legend').textContent='Curated photographs'
+  document.querySelector('.filmhead b').textContent='Ten techniques'
+  document.querySelector('summary').textContent='See the evidence'
+  get('prev').setAttribute('aria-label','Previous technique')
+  get('next').setAttribute('aria-label','Next technique')
+}else for(const key of modes)get(key).onclick=()=>lesson(key)
 for(const id of ['sequential','together']){
   get(id).onclick=()=>{
     together=id==='together'
@@ -570,7 +707,7 @@ for(const id of ['sequential','together']){
     play()
   }
 }
-get('muted').onclick=()=>seek(250)
+get('muted').onclick=()=>seek(mode==='space'?450:250)
 get('uncropped').onclick=()=>lesson('framing')
 get('compare').onclick=()=>lesson('crop')
 get('grid').onclick=()=>{gridVisible=!gridVisible;render()}

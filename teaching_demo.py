@@ -1,0 +1,64 @@
+"""Assemble the local, reviewed Photo Study edition from the frozen gallery."""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from photo_probe import LINEAR
+
+ROOT = Path(__file__).parent
+GALLERY = ROOT / "results/lessons"
+
+
+def samples(image, regions):
+    for label, rect in regions.items():
+        x, y, right, bottom = rect
+        if not (0 <= x < right <= image.width and 0 <= y < bottom <= image.height):
+            raise ValueError(f"Outside photograph: {label}")
+        pixels = np.asarray(image.crop(rect))
+        yield dict(label=label, rect=rect,
+                   rgb=np.rint(np.median(pixels, axis=(0, 1))).astype(int).tolist(),
+                   luminance=float(np.median(LINEAR[pixels] @ [.2126, .7152, .0722])))
+
+
+def studies():
+    gallery = {r["name"]: r for r in json.loads((GALLERY / "measurements.json").read_text())}
+    rows = []
+    for source in ("composition.json", "studies.json"):
+        for name, lessons in json.loads((ROOT / source).read_text()).items():
+            photo = gallery[name]
+            with Image.open(GALLERY / photo["image"]) as image:
+                if list(image.size) != photo["dimensions"]:
+                    raise ValueError(f"Changed dimensions for {name}")
+                for mode, lesson in lessons.items():
+                    if mode == "crop":
+                        continue
+                    row = dict(name=name, dimensions=list(image.size), image=photo["image"],
+                               mode=mode, study=lesson, reviewed=True, released=False)
+                    if mode == "trace":
+                        row["trace"] = photo["trace"]
+                    elif mode == "framing":
+                        row.update(framing=photo["framing"], color=photo["color"], crop=lessons["crop"])
+                    elif "regions" in lesson:
+                        row[mode] = dict(areas=list(samples(image, lesson["regions"])))
+                    rows.append(row)
+    return sorted(rows, key=lambda row: row["study"]["id"])
+
+
+def build(out):
+    rows = studies()
+    template = (ROOT / "lesson_preview.html").read_text()
+    out.mkdir(parents=True, exist_ok=False)
+    for filename in {row["image"] for row in rows}:
+        (out / filename).write_bytes((GALLERY / filename).read_bytes())
+    data = json.dumps(rows, ensure_ascii=False, indent=2)
+    (out / "measurements.json").write_text(data)
+    (out / "index.html").write_text(template.replace("/*DATA*/[]", data.replace("<", r"\u003c")))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out", type=Path, help="New directory for this edition")
+    build(parser.parse_args().out)
