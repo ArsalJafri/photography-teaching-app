@@ -31,6 +31,11 @@ h2{font-size:14px;font-weight:500;margin:24px 0 8px}
 #strip button[aria-pressed=false]{opacity:.65}
 [hidden]{display:none}
 @media(max-width:825px){main{grid-template-columns:1fr;gap:14px;margin:12px 0}header{padding:12px 0}#stage{height:min(68vw,45vh)}.tools{margin:8px 0 0}#caption{margin:10px 0}h2{margin-top:14px}nav{width:100%;justify-content:space-between}button,select{font-size:14px;padding:7px 9px}footer{gap:4px}}
+#stage rect.recheck{stroke:#73d9ff}
+#stage rect.bounds{stroke:#e2dfda;stroke-width:1;stroke-dasharray:3 6}
+#check{padding:12px 0;border-block:1px solid var(--line);margin:12px 0;font-size:14px}
+#check p{margin:4px 0}
+#check strong{color:#8bdfff;font-weight:500}
 </style>
 <header><small>SUBJECT REVIEW　 /　 ONE WEAK VIEW</small>
 <nav><select id="filter" aria-label="Filter cases"><option value="all">All cases</option><option value="additional mark">Additional marks</option><option value="unassigned">Unassigned</option><option value="repeat">Repeats</option></select>
@@ -38,13 +43,14 @@ h2{font-size:14px;font-weight:500;margin:24px 0 8px}
 <main>
 <section>
 <svg id="stage" role="img"></svg>
-<div class="tools"><button id="zoom">Close-up</button><button id="clean">Hide boxes</button><button id="reference">Show mark</button></div>
+<div class="tools"><button id="zoom">Close-up</button><button id="clean">Hide boxes</button><button id="toggleCheck" hidden>Hide recheck</button><button id="reference">Show mark</button></div>
 </section>
 <section aria-live="polite">
 <small id="meta"></small>
 <h1 id="name"></h1>
 <span id="review"></span>
 <p id="caption"></p>
+<section id="check" hidden></section>
 <h2>Same photo, four detector scores</h2>
 <div id="scores"></div>
 <p id="reason"></p>
@@ -61,6 +67,35 @@ const views={gray:'Gray',jpeg85:'JPEG',half:'Half size',mirror:'Mirror'}
 const all=rows.flatMap(row=>row.items.map(item=>({row,item})))
 const cases=all.sort((a,b)=>Number(b.item.status==='additional mark')-Number(a.item.status==='additional mark'))
 const stage=byId('stage')
+let overlay=true
+const hasCrops=cases.some(({item})=>item.crop)
+if(hasCrops){
+ document.querySelector('header small').textContent='SUBJECT REVIEW　 /　 CROP CHECK'
+ byId('filter').add(new Option('Matched again','matched'))
+ byId('filter').add(new Option('No match','no match'))
+}
+function cropInfo(item,ref,w,h){
+ const target=byId('check')
+ const crop=item.crop
+ target.hidden=!crop
+ byId('toggleCheck').hidden=!crop||crop.status==='same frame'||clean
+ if(!crop)return ''
+ if(crop.status==='same frame'){
+  target.textContent='No recheck. Expanding this proposal gives the original photo.'
+  return ''
+ }
+ const [a,b,r,d]=crop.bounds
+ const matched=crop.proposals.filter(p=>p.matched)
+ const label=matched.length?'Matched again':'No matching detection'
+ const others=crop.proposals.filter(p=>!p.matched).map(p=>p.label)
+ const outcome=matched.length&&ref?(crop.same_mark?' The new box covers the same mark.':' The new box misses the mark.'):''
+ target.innerHTML=`<strong>${label}</strong> · ${r-a} × ${d-b} px
+ <p>${matched.length?'Blue shows the new detection.':'No stable box matched the original label and position.'}${outcome}</p>
+ <small>Dashed frame · area tested${others.length?'　Other labels · '+others.join(', '):''}</small>`
+ byId('toggleCheck').textContent=overlay?'Hide recheck':'Show recheck'
+ return clean||!overlay?'':outline([a/w,b/h,r/w,d/h],w,h,'bounds')+
+   matched.map(p=>outline(p.box,w,h,'recheck')).join('')
+}
 let list=cases,index=0,view,zoom=false,clean=false,reference=false
 function outline([x,y,r,b],w,h,cls){
  return `<rect class="${cls}" x="${w*x}" y="${h*y}" width="${w*(r-x)}" height="${h*(b-y)}"/>`
@@ -78,6 +113,7 @@ function paint(){
  stage.setAttribute('aria-label',row.photo+' · '+item.label+' · '+views[view])
  stage.innerHTML=`<image href="${row.src}" width="${w}" height="${h}"/>`+
   (clean?'':outline(proposal.box,w,h,'candidate')+(reference&&ref?outline(ref.box,w,h,'hand'):''))
+ stage.insertAdjacentHTML('beforeend',cropInfo(item,ref,w,h))
  byId('zoom').hidden=dx===w&&dy===h
  byId('zoom').textContent=zoom?'Full photo':'Close-up'
  byId('clean').textContent=clean?'Show boxes':'Hide boxes'
@@ -89,7 +125,7 @@ function paint(){
 function show(i){
  index=(i+list.length)%list.length
  const {row,item}=list[index]
- view=item.weak;zoom=false;clean=false;reference=false
+ view=item.weak;zoom=false;clean=false;reference=false;overlay=true
  byId('count').textContent=(index+1)+' / '+list.length
  byId('meta').textContent=titles[row.method]+'　 /　 '+row.photo
  const name=item.evidence.hit||item.label
@@ -109,7 +145,7 @@ function show(i){
 }
 function filter(){
  const value=byId('filter').value
- list=cases.filter(c=>value==='all'||value===c.item.status)
+ list=cases.filter(c=>value==='all'||value===c.item.status||value===c.item.crop?.status)
  byId('strip').innerHTML=list.map(({row,item},i)=>`<button aria-label="${i+1}. ${row.photo} · ${item.label} · ${titles[row.method]}"><img src="${row.src}" alt=""></button>`).join('')
  show(0)
 }
@@ -117,6 +153,7 @@ byId('prev').onclick=()=>show(index-1)
 byId('next').onclick=()=>show(index+1)
 byId('strip').onclick=e=>{const b=e.target.closest('button');if(b)show(Array.from(b.parentNode.children).indexOf(b))}
 byId('scores').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.view;clean=false;paint()}}
+byId('toggleCheck').onclick=()=>{overlay=!overlay;paint()}
 byId('zoom').onclick=()=>{zoom=!zoom;paint()}
 byId('clean').onclick=()=>{clean=!clean;paint()}
 byId('reference').onclick=()=>{reference=!reference;paint()}
@@ -129,7 +166,7 @@ document.onkeydown=e=>{
 const alternativeHits=cases.filter(c=>c.item.status==='additional mark')
 const identities=new Set(alternativeHits.map(({row,item})=>[row.batch,row.photo,item.evidence.hit].join('/')))
 byId('totals').textContent=cases.length+' proposals · '+alternativeHits.length+' matches to '+identities.size+' distinct additional marks'
-for(const option of byId('filter').options)option.disabled=option.value!=='all'&&!cases.some(c=>c.item.status===option.value)
+for(const option of byId('filter').options)option.disabled=option.value!=='all'&&!cases.some(c=>c.item.status===option.value||c.item.crop?.status===option.value)
 if(cases.length)filter()
 else {
  document.querySelector('nav').hidden=true
