@@ -1,0 +1,57 @@
+{
+  "boats-paired-01/t18.jpg": {
+    "red footbridge": ["bridge",[337,192],[0,161,800,303]],
+    "blue boat": ["boat",[544,298],[499,273,591,326]],
+    "white boat": ["boat",[416,279],[381,264,455,296]]
+  },
+  "boats-paired-01/t10.jpg": {
+    "Tower Bridge": ["bridge",[472,253],[0,54,960,544]],
+    "left tower": ["tower",[183,308],[95,60,263,535]],
+    "right tower": ["tower",[720,318],[632,91,844,535]],
+    "passenger boat": ["boat",[554,547],[497,510,612,572]]
+  },
+  "boats-paired-01/t6.jpg": {
+    "stone bridge": ["bridge",[243,227],[161,164,640,326]],
+    "cabin boat": ["boat",[369,313],[205,265,450,364]],
+    "near boat": ["boat",[65,362],[0,309,160,411]],
+    "white house": ["building",[354,104],[277,20,424,193]]
+  },
+  "boats-paired-01/t4.jpg": {
+    "road bridge": ["bridge",[733,188],[593,146,960,279]],
+    "half-submerged boat": ["boat",[490,460],[318,322,799,527]]
+  },
+  "boats-paired-01/t1.jpg": {
+    "launch": ["boat",[438,268],[300,191,583,324]],
+    "passenger in pink": ["person",[322,205],[314,189,330,218]],
+    "passenger in blue": ["person",[419,232],[404,207,432,252]],
+    "white umbrella": ["umbrella",[143,184],[127,175,164,211]]
+  },
+  "area-trial-01/k16.jpg": {
+    "red arches": ["bridge",[645,345],[313,293,867,380]],
+    "workboat": ["boat",[349,371],[298,345,395,390]]
+  },
+  "precision-01/a4.jpg": {
+    "arched footbridge": ["bridge",[409,436],[0,283,744,681]],
+    "cyclist": ["person",[190,306],[154,256,240,422]],
+    "bicycle": ["bicycle",[185,395],[120,316,281,453]]
+  },
+  "subject-validation-01/l5.jpg": {"lone tree": ["tree",[275,212],[108,85,456,499]]},
+  "vessels-01/b31.jpg": {
+    "fishing boat": ["boat",[340,335],[123,85,571,402]],
+    "beach walker": ["person",[620,337],[610,321,630,361]]
+  },
+  "boats-paired-01/t24.jpg": {"distant boat": ["boat",[477,719],[407,702,542,741]]},
+  "people-lines-01/m28.jpg": {
+    "walker in red": ["person",[289,308],[231,211,347,502]],
+    "left musician": ["person",[378,239],[357,179,430,379]],
+    "right musician": ["person",[608,238],[562,171,633,386]],
+    "walker in navy": ["person",[85,270],[60,205,111,354]],
+    "walker in gray": ["person",[39,272],[17,211,59,339]]
+  },
+  "people-lines-01/m15.jpg": {
+    "accordionist": ["person",[425,236],[343,40,565,417]],
+    "sleeping dog": ["dog",[601,369],[429,270,850,459]]
+  },
+  "people-lines-01/m0.jpg": {"guitarist": ["person",[313,276],[165,108,493,570]]},
+  "commons/a25.jpg": {}
+}

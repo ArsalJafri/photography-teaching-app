@@ -12,12 +12,21 @@ MARKS = Path("independent_subject_marks.json")
 PROMPTS = {"dino": PROMPT, "study": STUDY_PROMPT, "extended": PROMPT + " bridge. door."}
 
 
-def inputs():
+STABILITY = Path("stability_marks.json")
+
+
+def inputs(stability=False):
+    marks_file = STABILITY if stability else MARKS
+    prompts = {k: PROMPTS[k] for k in ("dino", "extended")} if stability else PROMPTS
     images, records = {}, {}
     excluded = Path("results/sign-study-03/index.html").read_text()
     lessons = json.loads(Path("lesson_subject_marks.json").read_text())
     sources = set()
-    for relative, marks in json.loads(MARKS.read_text()).items():
+    if stability:
+        for earlier in json.loads(MARKS.read_text()):
+            credit = (Path("fixtures") / earlier).with_suffix(".credit.json")
+            sources.add(json.loads(credit.read_text())["source"])
+    for relative, marks in json.loads(marks_file.read_text()).items():
         path = Path("fixtures") / relative
         credit = json.loads(path.with_suffix(".credit.json").read_text())
         source = credit["source"]
@@ -30,18 +39,18 @@ def inputs():
             reference(marks, image.size)
         images[path.name] = path
         records[path.name] = dict(source=source, sha256=sha256(path.read_bytes()).hexdigest())
-    return images, dict(images=records, prompts=PROMPTS, views=list(VIEWS),
-                        marks=sha256(MARKS.read_bytes()).hexdigest())
+    return images, dict(images=records, prompts=prompts, views=list(VIEWS),
+                        marks=sha256(marks_file.read_bytes()).hexdigest())
 
 
-def detect(out):
+def detect(out, stability=False):
     import torch
 
-    images, manifest = inputs()
+    images, manifest = inputs(stability)
     out.mkdir(exist_ok=False)
     (out / "inputs.json").write_text(json.dumps(manifest, indent=2))
     torch.set_num_threads(6)
-    for name, prompt in PROMPTS.items():
+    for name, prompt in manifest["prompts"].items():
         detect_one = grounding_detector(Path("fixtures/semantic-models/dino"), prompt)
         infer(detect_one, images, out / name)
         del detect_one
@@ -67,9 +76,9 @@ def missed_views(result):
     return diagnostics
 
 
-def paired(rows, arm):
+def paired(rows, arm, methods=PROMPTS):
     result = {}
-    for method in PROMPTS:
+    for method in methods:
         by_photo = {}
         areas = []
         for name, row in rows.items():
@@ -108,33 +117,42 @@ def credit_for(path):
                 license=escape(credit.get("LicenseShortName") or credit["license"]), terms=escape(terms))
 
 
-def report(out):
+def report(out, stability=False):
     import os
     from lesson_subjects import compare, write_review
 
-    images, manifest = inputs()
+    images, manifest = inputs(stability)
     if json.loads((out / "inputs.json").read_text()) != manifest:
         raise ValueError("Independent study inputs changed")
     rows = {}
-    marks = json.loads(MARKS.read_text())
+    methods = manifest["prompts"]
+    marks = json.loads((STABILITY if stability else MARKS).read_text())
     for name, path in images.items():
         with Image.open(path) as image:
             size = image.size
         scene = reference(marks[path.relative_to("fixtures").as_posix()], size)
         row = dict(size=size, src=os.path.relpath(path.resolve(), out.resolve()),
                    subjects=scene["subjects"], credit=credit_for(path))
-        for method in PROMPTS:
+        for method in methods:
             raw = json.loads((out / method / (name + ".json")).read_text())
             row[method] = compare(scene, raw)
         rows[name] = row
-    pairs = {arm: paired(rows, arm) for arm in ("single", "retained")}
+    pairs = {arm: paired(rows, arm, methods) for arm in ("single", "retained")}
     (out / "paired.json").write_text(json.dumps(pairs, indent=2))
-    write_review(out, rows, PROMPTS)
+    if stability:
+        from subject_stability import summarize
+
+        evidence = summarize(rows)
+        (out / "stability.json").write_text(json.dumps(evidence, indent=2))
+        for item in evidence:
+            rows[item["photo"]].setdefault("diagnostics", {})[item["name"]] = item
+    write_review(out, rows, methods)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["detect", "report"])
     parser.add_argument("out", type=Path)
+    parser.add_argument("--stability", action="store_true")
     args = parser.parse_args()
-    {"detect": detect, "report": report}[args.action](args.out)
+    {"detect": detect, "report": report}[args.action](args.out, args.stability)

@@ -99,3 +99,14 @@ def test_complete_report_replays_all_prompts(sample, monkeypatch):
     assert pairs["single"]["study"]["by_photo"]["x.jpg"]["gained"] == ["door"]
     assert json.loads((folder / "scores.json").read_text())["x.jpg"]["credit"]["artist"] == "Photographer"
     assert "__DATA__" not in (folder / "index.html").read_text()
+
+
+def test_stability_excludes_first_batch_and_omits_short_prompt(sample, monkeypatch):
+    folder, source = sample
+    monkeypatch.setattr(check, "STABILITY", folder / "stability.json")
+    check.STABILITY.write_text(check.MARKS.read_text())
+    with pytest.raises(ValueError, match="Check source"):
+        check.inputs(True)
+    check.MARKS.write_text("{}")
+    _, manifest = check.inputs(True)
+    assert set(manifest["prompts"]) == {"dino", "extended"}

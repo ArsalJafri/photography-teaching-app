@@ -23,6 +23,14 @@ details{border-top:1px solid var(--rule);font-size:14px;overflow-wrap:anywhere}d
 .zoom{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 button{background:transparent;color:var(--paper);border:1px solid var(--rule);border-radius:5px;cursor:pointer;padding:8px 10px;font:inherit;font-size:13px}
 button:hover,button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+.diagnostic{font-size:14px;padding:12px 0;border-top:1px solid var(--rule)}
+.diagnostic div:first-child{margin-bottom:8px}
+.scores{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:4px 0 10px}
+.scores button{font-size:11px;padding:8px 1px;font-variant-numeric:tabular-nums}
+.scores strong{font-size:16px;display:block;line-height:1.65}
+.weak strong{color:var(--gold)}button:disabled{cursor:default;color:var(--muted)}
+.scores [aria-pressed=true]{border-color:#85c9ff;color:#85c9ff}
+.restore{display:block;margin-top:8px}
 </style>
 <small id="edition"></small>
 <h1>Subject review</h1>
@@ -48,7 +56,7 @@ const notes={
  study:'Person, building, bridge and door. '+(independent?'The four categories were fixed on the earlier lesson set.':'Chosen after reviewing these lesson photos.'),
  extended:'The original list with bridge and door added.'
 }
-get('edition').textContent=independent?'INDEPENDENT CHECK　 /　 LOCAL PHOTOGRAPHS':'EDITION 05　 /　 SUBJECT REVIEW'
+get('edition').textContent=first.diagnostics?'FOUR VIEWS　 /　 SUBJECT STABILITY':independent?'INDEPENDENT CHECK　 /　 LOCAL PHOTOGRAPHS':'EDITION 05　 /　 SUBJECT REVIEW'
 for(const [key,title] of Object.entries(labels))if(first[key])get('model').add(new Option(title,key))
 get('model').value=independent?'dino':first.study?'study':'r18'
 const percent=n=>Number((100*n).toFixed(1))+'%'
@@ -61,6 +69,41 @@ function crop([x,y,r,b],w,h){
  const left=Math.min(w-dx,Math.max(0,(x+r)*w/2-dx/2))
  const top=Math.min(h-dy,Math.max(0,(y+b)*h/2-dy/2))
  return [left,top,dx,dy].join(' ')
+}
+const proposalByPhoto=new Map()
+const viewLabels={gray:'Gray',jpeg85:'JPEG',half:'Half size',mirror:'Mirror'}
+function diagnosticPanel(item,model,preview){
+ if(!item)return ''
+ const d=item[model]
+ const text={
+  retained:'The same label and region passed in all four views.',
+  'below cutoff':'The boxes pass the position check. '+d.weak.length+' of 4 scores fell below 0.50.',
+  'missing label':model==='dino'&&['bridge','door'].includes(item.label)?
+   'The original vocabulary omits “'+item.label+'”. Choose DINO · extended to inspect it.':
+   'The '+item.label+' label is missing from '+d.absent.length+' of 4 views.',
+  'no unique point match':'At least one view lacks a box that isolates this mark.',
+  'inconsistent boxes':'The boxes cover this point but disagree about the region.'
+ }
+ const same=Object.keys(d.path).length&&Object.entries(d.path).every(([v,e])=>
+  d.top[v].score===e.score&&d.top[v].box.every((x,i)=>x===e.box[i]))
+ const scores=(group,title)=>{
+  if(!Object.keys(d[group]).length)return ''
+  const cells=Object.entries(d[group]).map(([view,e])=>{
+   const id=group+'-'+view
+   const state=e?e.score<.5?'weak':'':'empty'
+   return `<button class="${state}" data-proposal="${id}" aria-pressed="${preview===id}" ${e?'':'disabled'}>
+    ${viewLabels[view]}<strong>${e?e.score.toFixed(3):'—'}</strong>
+    ${e?percent(e.iou)+' IoU':'No box'}</button>`
+  }).join('')
+  return `<small>${title}</small><div class="scores">${cells}</div>`
+ }
+ return `<section class="diagnostic">
+  <div>${text[d.reason]}</div>
+  ${scores('path','Consistent boxes covering this mark')}
+  ${same?'':scores('top','Highest score for “'+item.label+'” anywhere in the photo')}
+  <small>Choose a score to see its box in blue on the original photo. Overlap (IoU) is measured against the gold outline.</small>
+  ${preview?'<button class="restore" data-proposal="">Return to close-up</button>':''}
+ </section>`
 }
 function draw(){
  let count=0,total=0,gained=0,lost=0,unassigned=0,repeats=0
@@ -78,14 +121,18 @@ function draw(){
   })
   const active=focusByPhoto.get(name)
   const selected=options.find(([key])=>key===active)
-  const view=selected?crop(selected[1],w,h):[0,0,w,h].join(' ')
+  const item=arm==='retained'?row.diagnostics?.[active]:null
+  const preview=item&&proposalByPhoto.get(name)
+  const [group,variant]=(preview||'').split('-')
+  const rawBox=preview&&item[model][group][variant]
+  const view=selected&&!rawBox?crop(selected[1],w,h):[0,0,w,h].join(' ')
   const buttons=options.length?'<div class="zoom">'+[['Full photo'],...options].map(([key],index)=>
    `<button type="button" aria-pressed="${index?key===active:!selected}" data-index="${index}">${key}</button>`).join('')+'</div>':''
   function rect([x,y,r,b],title,attrs){
    return `<rect x="${x*w}" y="${y*h}" width="${(r-x)*w}" height="${(b-y)*h}" ${attrs}><title>${title}</title></rect>`
   }
-  const boxes=result.evidence.map(e=>rect(e.box,e.label,'stroke="'+(e.hit&&!e.repeat?'#85e4cb':'white')+'"')).join('')
-  const guides=get('outlines').checked?keys.map(k=>rect(row.subjects[k].box,k,'class="guide"')).join(''):''
+  const boxes=rawBox?rect(rawBox.box,item.label,'stroke="#85c9ff"'):result.evidence.map(e=>rect(e.box,e.label,'stroke="'+(e.hit&&!e.repeat?'#85e4cb':'white')+'"')).join('')
+  const guides=rawBox?rect(row.subjects[active].box,active,'class="guide"'):get('outlines').checked?keys.map(k=>rect(row.subjects[k].box,k,'class="guide"')).join(''):''
   const dots=get('marks').checked?keys.map(key=>{
    const [x,y]=row.subjects[key].point
    return `<circle cx="${x*w}" cy="${y*h}" r="${Math.max(...view.split(' ').slice(2))*.006}" stroke="#241b0b" fill="#ffcf72"><title>${key}</title></circle>`
@@ -107,7 +154,7 @@ function draw(){
   ${result.missed.length?'　Missed '+result.missed.join(', '):''}
   ${plus.length?'<br>Gained · '+plus.join(', '):''}${minus.length?'<br>Lost · '+minus.join(', '):''}
   ${extras.length?'<br>Review · '+extras.join(' / '):''}</figcaption>
-  ${buttons}<details><summary>Box overlap and raw scores</summary>${matches.join('<br>')}
+  ${buttons}${diagnosticPanel(item,model,preview)}<details><summary>Box overlap and raw scores</summary>${matches.join('<br>')}
   <div>Boxes covering marks before the 0.50 cutoff</div>${views}</details>${source}</figure>`
  }).join('')
  document.querySelector('output').textContent=count+' / '+total+' marked subjects'
@@ -117,14 +164,26 @@ document.querySelector('main').onclick=event=>{
  const button=event.target.closest('button')
  if(!button)return
  const figure=button.closest('figure'),name=figure.querySelector('svg').getAttribute('aria-label')
+ const i=[...document.querySelectorAll('figure')].indexOf(figure)
+ if(button.hasAttribute('data-proposal')){
+  const key=button.dataset.proposal
+  const reset=!key||proposalByPhoto.get(name)===key
+  if(reset)proposalByPhoto.delete(name)
+  else proposalByPhoto.set(name,key)
+  draw()
+  const next=document.querySelectorAll('figure')[i]
+  next.querySelector(key?'[data-proposal="'+key+'"]':'.zoom [aria-pressed=true]').focus({preventScroll:true})
+  return
+ }
+ proposalByPhoto.delete(name)
  const index=Number(button.dataset.index)
  if(index)focusByPhoto.set(name,button.textContent)
  else focusByPhoto.delete(name)
- const i=[...document.querySelectorAll('figure')].indexOf(figure)
  draw()
  document.querySelectorAll('figure')[i].querySelectorAll('button')[index].focus({preventScroll:true})
 }
-document.querySelector('nav').onchange=()=>{
+document.querySelector('nav').onchange=event=>{
+ if(event.target.matches('select'))proposalByPhoto.clear()
  for(const [name,key] of focusByPhoto)if(!Object.hasOwn(data[name].subjects,key))focusByPhoto.delete(name)
  draw()
 }
