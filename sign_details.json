@@ -1,0 +1,65 @@
+{
+ "england2": [
+  [[254,106,299,233],"The person","alternative","The person breaks the pattern of straight window frames. A photo about someone waiting here could start with that gesture."],
+  [[41,10,299,53],"The shop name","fascia","The dark band stretches across the bright windows. It gives the whole scene a sense of place."],
+  [[145,164,184,222],"The left board","left","The white handwriting stands out against the black board. Follow the repetition across the pavement."],
+  [[184,164,228,222],"The middle board","middle","The matching boards either side draw the eye toward this one. A closer view could make its message the story."],
+  [[228,164,265,222],"The right board","right","The person partly covers the board. That overlap connects the passerby with the shop, which makes this a strong detail to notice."],
+  [[61,162,87,228],"The short post","detail","This dark upright echoes the taller post across the frame. Together they frame the space in front of the shop."],
+  [[311,0,340,253],"The tall post","detail","The vertical line closes off the right side. Imagine removing it and notice how much farther your eye travels along the pavement."]
+ ],
+ "mob1":[
+  [[126,22,262,264],"The phone","screen","The soft background isolates the crisp screen. The little grid of icons gives the eye a second pattern to explore."],
+  [[80,173,126,264],"The hand","alternative","The hand gives the phone scale and puts a person into an otherwise graphic picture."]
+ ],
+ "rail7":[
+  [[18,140,120,172],"The station sign","station","The dark strip cuts across the pale sky. Its angle repeats the slope of the platform."],
+  [[176,93,396,220],"The station building","alternative","The roof makes a clear triangle against the sky. It could anchor a photograph about the architecture."],
+  [[64,209,157,234],"The bench","detail","The empty bench hints at someone waiting. A tighter frame could turn that absence into the subject."],
+  [[0,242,396,297],"The platform edge","detail","The long edge leads your eye across the picture. Trace it toward the building."]
+ ],
+ "van9":[
+  [[15,14,383,238],"The delivery van","vehicle","The bright side panel separates the van from the darker street. Its lettering tells you what kind of journey this might be."]
+ ],
+ "england8":[
+  [[61,94,176,132],"The top sign","upper","The small dark panel stands apart from the brick. It starts a sequence of three similar shapes."],
+  [[8,129,212,172],"The middle sign","middle","The widest board carries the largest letters. The two shorter boards make its width more noticeable."],
+  [[29,172,197,210],"The lower sign","lower","Its pale edge separates it from the brick. It completes the stack, even though the wider board above competes for attention."],
+  [[97,255,185,279],"The small arrow","unmarked","The arrow repeats the long shape of the boards but points away from them. Following that direction changes how you read the wall."]
+ ],
+ "beam5":[
+  [[9,40,266,94],"The bridge","alternative","The repeated triangles make a rhythm across the water. Try tracing them until they disappear behind the bank."],
+  [[143,109,314,200],"The jetty","detail","Repeated dark posts lead from the foreground into the distance. They give the flat surface of the water depth."],
+  [[0,227,235,294],"The foreground structure","detail","The heavy dark lines give you a starting point before your eye moves toward the lighter bridge."]
+ ],
+ "roads7":[
+  [[162,89,245,166],"The road sign","lane","The rectangular panel interrupts the fine texture of the trees. Its arrows repeat the direction of travel."],
+  [[248,170,396,297],"The road","alternative","The lane markings narrow into the distance. They could make movement the subject of this frame."],
+  [[62,151,147,274],"The path","detail","The pale path leads toward the same distance as the road. Compare the two routes through the photograph."]
+ ],
+ "water9":[
+  [[65,80,151,173],"The boat","vehicle","The dark stern stands out against the water. Its near symmetry gives it a steady, centered feel."],
+  [[63,174,155,235],"The reflected boat","reflection","The inverted hull repeats the shape above it. You could make stillness the subject by giving that reflection more room."]
+ ],
+ "rail8":[
+  [[103,64,327,121],"The station sign","station","The bold pale letters stand out against the dark panel. Their spacing echoes the fence below."],
+  [[119,129,301,254],"The map","unmarked","The map invites closer reading. Its small shapes reward a second look after the larger letters above."],
+  [[0,118,116,260],"The fence","detail","The repeating boards establish a rhythm that the map interrupts."],
+  [[305,118,396,260],"The fence","detail","The repeating boards establish a rhythm that the map interrupts."]
+ ],
+ "ref20":[
+  [[168,137,208,250],"The figure on the right","alternative","The dark upright silhouette stands apart from the busy reflections. It gives the scene a human scale."],
+  [[28,145,129,218],"The group","alternative","The figures form a cluster against the lattice of straight lines. Look for the gaps that separate one person from another."],
+  [[3,4,220,135],"The reflected structures","reflection","Lines from different surfaces cross one another here. That ambiguity could be the reason to make this photograph."]
+ ],
+ "mob3":[
+  [[70,5,229,300],"The phone display","screen","The oversized clock and the small grid below it give your eye two very different scales to explore."],
+  [[232,121,280,278],"The fingertips","detail","The curved fingers break up the straight edge of the screen and show how the device is held."]
+ ],
+ "water7":[
+  [[89,30,133,50],"The canal sign","canal","The small pale rectangle stands out against dark foliage. Its reflection gives it a second presence in the frame."],
+  [[61,74,84,103],"The smaller notice","unmarked","The pale notice echoes the larger one higher up. Together they make a diagonal across the bank."],
+  [[86,241,132,263],"The reflected sign","reflection","The upside-down rectangle echoes the sign above. Compare their edges to see what the water changes."],
+  [[19,107,201,147],"The waterline","detail","The change in texture helps you separate the bank from its reflection. Cover the bank and see how the picture changes."]
+ ]
+}

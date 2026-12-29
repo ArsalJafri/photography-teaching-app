@@ -76,6 +76,14 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 #strip{margin-top:12px}footer{flex-wrap:wrap}label{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#ask{width:100%;margin:0 0 10px;color:var(--mint)}
+#askHint{font-size:13px;margin:4px 0 10px}
+#spot{position:absolute;pointer-events:none;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 0 2px #1119,inset 0 0 0 1px #1119}
+#spot:after{content:'';position:absolute;left:11px;top:11px;width:4px;height:4px;background:var(--gold);border-radius:50%}
+#question{margin-top:14px}#question h2{font:26px Georgia;margin:6px 0}
+#question p{margin:6px 0 14px}#why{font-size:14px}#comment{color:var(--ink)}
+#role{color:var(--gold)}#closeQuestion{width:100%}
+#question small{display:block;border-top:1px solid var(--line);padding-top:12px}
 </style>
 <main>
 <header>
@@ -85,12 +93,12 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 <div class="workspace">
 <div class="stage" id="stage">
 <button id="surface" aria-label="Mark a sign. Use arrow keys to move the cursor, Shift for fine steps, and Enter to mark." aria-describedby="help">
-<img id="photo" alt="" draggable="false"><span id="layers"></span><span id="marks"></span><span id="cursor" hidden></span>
+<img id="photo" alt="" draggable="false"><span id="layers"></span><span id="marks"></span><span id="spot" hidden></span><span id="cursor" hidden></span>
 </button>
 </div>
 <aside>
 <div class="tag">Subject study</div>
-<h1>Find the signs</h1>
+<h1 id="heading">Find the signs</h1>
 <div id="practice">
 <p id="help">Tap each public sign or shop notice, in any order. Leave the photo blank if you see none.</p>
 <div class="controls row"><span id="count" aria-live="polite"></span><button id="undo">Undo</button></div>
@@ -100,12 +108,23 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 <div id="review" hidden>
 <div class="tabs" aria-label="Detection method"><button id="original">Original</button><button id="tiled">Tiles + outline</button></div>
 <div id="outcome" aria-live="polite"></div>
-<label>Your pins<input id="pins" type="checkbox" checked></label>
+<div id="options"><label>Your pins<input id="pins" type="checkbox" checked></label>
 <label>Reference lines<input id="references" type="checkbox" checked><i></i></label>
 <label>Matched lettering<input id="matches" type="checkbox" checked><i></i></label>
 <label>Other accepted text<input id="extras" type="checkbox"><i></i></label>
 <p id="note"></p>
+<p id="askHint">Tap a detail in the photo to ask about it.</p></div>
+</div>
+<button id="ask">What about this?</button>
 <button id="try">Back to marking</button>
+<div id="question" hidden>
+<p id="prompt">Tap anything in the photo. Try a sign, a reflection or a person.</p>
+<div id="response" aria-live="polite" hidden>
+<div class="tag" id="role"></div><h2 id="title"></h2><p id="comment"></p>
+<small>What the sign check found</small><p id="why"></p>
+</div>
+<button id="closeQuestion">Done</button>
+<p style="font-size:13px">Tap another detail to explore. Photo notes are written for this study.</p>
 </div>
 </aside>
 </div>
@@ -115,7 +134,7 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 <script>
 const photos=__PHOTOS__;
 const el=id=>document.getElementById(id);
-const states=photos.map(()=>({pins:[],revealed:false}));
+const states=photos.map(()=>({pins:[],revealed:false,asking:false,point:null}));
 let index=0,method='tiles',x=.5,y=.5;
 const num=i=>String(i+1).padStart(2,'0');
 const surface=el('surface'),photo=el('photo');
@@ -138,23 +157,101 @@ function boxes(list,kind){
   el('layers').append(box);
  }
 }
+const inside=([l,t,r,b],x,y)=>l<=x&&x<=r&&t<=y&&y<=b;
+function reason(rows){
+ if(!rows.length)return 'No matching lettering reached the final sign check. The saved results don’t tell us why.';
+ if(rows.some(r=>!r.rejected.length))return 'A text region passed the sign check in all four views.';
+ if(rows.length>1)return 'None of the text regions passed in all four views.';
+ const failed=rows[0].rejected;
+ if(failed.length===4)return 'None of the four views identified that lettering as a sign.';
+ return 'The '+failed.join(' and ')+(failed.length===1?' view':' views')+
+  ' didn’t identify this as a sign. All four views had to agree.';
+}
+function inspect(item,choice,point){
+ const [a,b]=point;
+ const hit=item.details.find(d=>inside(d.box,a,b));
+ const evidence=item[choice].evidence;
+ const direct=evidence.filter(p=>inside(p.box,a,b));
+ const relevant=hit?.lines.length?evidence.filter(p=>hit.lines.includes(p.line)):direct;
+ const passed=relevant.some(p=>!p.rejected.length);
+ const roles={alternative:'Another possible subject',detail:'Supporting detail',screen:'Another possible subject',
+  vehicle:'Another possible subject',reflection:'Another possible subject',unmarked:'Outside the reference list'};
+ const scope={alternative:'This exercise only searched for public signs and notices. It didn’t rank other subjects.',
+  detail:'This study looked for public signs. It didn’t rate how much this detail adds to the picture.',
+  screen:'The sign study excludes words on screens.',vehicle:'The sign study excludes lettering on vehicles and boats.',
+  reflection:'The sign study excludes reflections, even when their lettering is clear.',
+  unmarked:'This detail had no marked reference line, so the study couldn’t count it as a hit or a miss.'};
+ let role=hit?roles[hit.kind]:'Unreviewed detail';
+ let why=hit?scope[hit.kind]:'I can’t identify this spot from the saved examples.';
+ if(hit?.lines.length){
+  role=passed?'Sign located':'Missed sign';
+  why=reason(relevant);
+  if(!passed&&evidence.some(r=>!r.line&&!r.rejected.length&&inside(hit.box,(r.box[0]+r.box[2])/2,(r.box[1]+r.box[3])/2))){
+   role='Partly recognized';
+   why+=' I did pick up a different line on this sign.';
+  }
+  if(item[choice==='tiles'?'confirmed':'tiles'].evidence.some(p=>hit.lines.includes(p.line)&&!p.rejected.length)!==passed)
+   why+=passed?' The other method missed this sign.':' The other method located this sign.';
+ }else if(direct.length){
+  why+=' '+reason(direct);
+ }else if(!hit){
+  why+=' No saved text region covers your point.';
+ }
+ return {role,title:hit?.title||'Your selection',why,comment:hit?.comment||
+  'Try covering this area with your finger. Does the picture lose its subject, or a detail that helps tell the story?'};
+}
+function openQuestion(point){
+ const state=states[index];
+ state.asking=true;
+ state.point=point;
+ render();
+}
+function question(state,item){
+ const active=state.asking;
+ el('question').hidden=!active;
+ el('options').hidden=active;
+ el('ask').hidden=active;
+ el('ask').textContent=state.pins.length?'What about pin '+state.pins.length+'?':'What about this?';
+ el('outcome').hidden=active;
+ el('heading').textContent=active?'What about this?':'Find the signs';
+ surface.setAttribute('aria-label',active||state.revealed?'Ask about a detail. Use arrows to move and Enter to select.':'Mark a sign. Use arrows to move and Enter to mark.');
+ el('spot').hidden=!active||!state.point;
+ if(!active)return;
+ const point=state.point;
+ el('response').hidden=!point;
+ el('prompt').hidden=!!point;
+ if(!point)return;
+ place(el('spot'),...point);
+ const result=inspect(item,method,point);
+ for(const key of ['role','title','why','comment'])el(key).textContent=result[key];
+}
+el('ask').onclick=()=>{
+ const state=states[index];
+ openQuestion(state.pins.at(-1)||null);
+ surface.focus({preventScroll:true});
+};
+el('closeQuestion').onclick=()=>{states[index].asking=false;render();el('ask').focus({preventScroll:true})};
+
 function render(){
  const state=states[index],item=photos[index],answer=item[method],n=state.pins.length;
- el('practice').hidden=state.revealed;el('review').hidden=!state.revealed;
+ el('practice').hidden=state.revealed||state.asking;
+ el('review').hidden=!state.revealed&&!state.asking;
+ question(state,item);
+ el('try').hidden=!state.revealed||state.asking;
  el('count').textContent=n===1?'1 pin':n+' pins';
  el('undo').disabled=!n;
  el('marks').replaceChildren();el('layers').replaceChildren();
- if(!state.revealed||el('pins').checked){
+ if(!state.asking&&(!state.revealed||el('pins').checked)){
   state.pins.forEach(([a,b],i)=>{
    const pin=document.createElement('span');pin.textContent=i+1;place(pin,a,b);el('marks').append(pin);
   });
  }
- surface.disabled=state.revealed;
- surface.style.cursor=state.revealed?'default':'crosshair';
+
  el('cursor').hidden=true;
- if(!state.revealed)return;
+ if(!state.revealed&&!state.asking)return;
  el('original').setAttribute('aria-pressed',method==='confirmed');
  el('tiled').setAttribute('aria-pressed',method==='tiles');
+ if(state.asking)return;
  if(el('matches').checked)boxes(answer.matched,'matched');
  if(el('references').checked)boxes(item.refs,'ref');
  if(el('extras').checked)boxes(answer.extras,'extra');
@@ -166,6 +263,7 @@ function render(){
   'Each sign counts once. Boxes show lettering. Your pins are for comparison only.';
 }
 function show(i){
+ states[index].asking=false;
  index=(i+photos.length)%photos.length;x=y=.5;
  photo.src=photos[index].image;
  el('position').textContent=num(index)+' / '+photos.length;
@@ -178,6 +276,7 @@ function show(i){
  render();
 }
 function mark(a,b){
+ if(states[index].asking||states[index].revealed){openQuestion([a,b]);return}
  const pins=states[index].pins,rect=surface.getBoundingClientRect();
  const hit=pins.findLastIndex(([u,v])=>Math.hypot((a-u)*rect.width,(b-v)*rect.height)<=13);
  if(hit>=0)pins.splice(hit,1);else pins.push([a,b]);render();
