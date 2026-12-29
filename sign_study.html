@@ -84,6 +84,18 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 #question p{margin:6px 0 14px}#why{font-size:14px}#comment{color:var(--ink)}
 #role{color:var(--gold)}#closeQuestion{width:100%}
 #question small{display:block;border-top:1px solid var(--line);padding-top:12px}
+#feedback{margin-bottom:12px}
+summary{cursor:pointer;color:var(--mint);padding:8px 0}
+#feedback p,dialog p{font-size:13px;margin:6px 0 10px}
+#feedback button{width:100%;margin-top:6px}
+#queue{font-size:14px;color:var(--mint);margin-top:10px}
+dialog{color:var(--ink);background:#1b201d;width:min(450px,94vw);border:1px solid var(--line);border-radius:14px;padding:20px}
+dialog::backdrop{background:#000b}
+dialog h2{margin:0;font:28px Georgia}
+#entries .row{border-top:1px solid var(--line);padding:10px 0;gap:6px}
+#entries button{font-size:13px;padding:6px}
+#entries span{flex:1;min-width:0;overflow-wrap:anywhere}
+#entries small{display:block;font-size:10px}
 </style>
 <main>
 <header>
@@ -123,10 +135,25 @@ p{font-size:14px;margin:6px 0 12px}.controls{padding:6px 0}
 <div class="tag" id="role"></div><h2 id="title"></h2><p id="comment"></p>
 <small>What the sign check found</small><p id="why"></p>
 </div>
+<details id="feedback" hidden>
+<summary>Flag a correction</summary>
+<p>Choose one label to add this point to a temporary review list.</p>
+<button data-kind="miss">Missed sign</button>
+<button data-kind="wrong">Incorrect sign detection</button>
+<button data-kind="subject">Other possible subject</button>
+</details>
 <button id="closeQuestion">Done</button>
 <p style="font-size:13px">Tap another detail to explore. Photo notes are written for this study.</p>
 </div>
+<button id="queue" hidden></button>
 </aside>
+<dialog id="corrections" aria-labelledby="queueTitle">
+<div class="row"><h2 id="queueTitle">Corrections</h2><button id="dismiss">Close</button></div>
+<p>Only flagged points appear here. Export saves the photo ID, method, label and point coordinates to a local file. No photos or browsing history are included.</p>
+<div id="entries"></div>
+<p>Reloading clears this list. Exported files stay on your device.</p>
+<button class="primary" id="export">Export corrections</button>
+</dialog>
 </div>
 <div id="strip" aria-label="Choose a photo"></div>
 <footer><div id="source"></div><span>Offline prototype · Marks last until reload</span></footer>
@@ -182,13 +209,13 @@ function inspect(item,choice,point){
   reflection:'The sign study excludes reflections, even when their lettering is clear.',
   unmarked:'This detail had no marked reference line, so the study couldn’t count it as a hit or a miss.'};
  let role=hit?roles[hit.kind]:'Unreviewed detail';
- let why=hit?scope[hit.kind]:'I can’t identify this spot from the saved examples.';
+ let why=hit?scope[hit.kind]:'This area has no reviewed subject label.';
  if(hit?.lines.length){
   role=passed?'Sign located':'Missed sign';
   why=reason(relevant);
   if(!passed&&evidence.some(r=>!r.line&&!r.rejected.length&&inside(hit.box,(r.box[0]+r.box[2])/2,(r.box[1]+r.box[3])/2))){
    role='Partly recognized';
-   why+=' I did pick up a different line on this sign.';
+   why+=' A different line on the sign passed the check.';
   }
   if(item[choice==='tiles'?'confirmed':'tiles'].evidence.some(p=>hit.lines.includes(p.line)&&!p.rejected.length)!==passed)
    why+=passed?' The other method missed this sign.':' The other method located this sign.';
@@ -198,7 +225,7 @@ function inspect(item,choice,point){
   why+=' No saved text region covers your point.';
  }
  return {role,title:hit?.title||'Your selection',why,comment:hit?.comment||
-  'Try covering this area with your finger. Does the picture lose its subject, or a detail that helps tell the story?'};
+  'Cover this area briefly to judge how much it contributes to the subject or its surroundings.'};
 }
 function openQuestion(point){
  const state=states[index];
@@ -209,6 +236,8 @@ function openQuestion(point){
 function question(state,item){
  const active=state.asking;
  el('question').hidden=!active;
+ el('feedback').hidden=!active||!state.point;
+ el('feedback').open=false;
  el('options').hidden=active;
  el('ask').hidden=active;
  el('ask').textContent=state.pins.length?'What about pin '+state.pins.length+'?':'What about this?';
@@ -232,6 +261,57 @@ el('ask').onclick=()=>{
 };
 el('closeQuestion').onclick=()=>{states[index].asking=false;render();el('ask').focus({preventScroll:true})};
 
+const corrections=[];
+const kinds={miss:'Missed sign',wrong:'Incorrect sign detection',subject:'Other possible subject'};
+function listCorrections(){
+ const count=corrections.length;
+ el('queue').hidden=!count;
+ el('queue').textContent='Review corrections ('+count+')';
+ el('entries').replaceChildren();
+ for(const [i,entry] of corrections.entries()){
+  const row=document.createElement('div'),label=document.createElement('span'),meta=document.createElement('small');
+  const n=photos.findIndex(photo=>photo.id===entry.photo);
+  const view=document.createElement('button'),remove=document.createElement('button');
+  row.className='row';
+  label.textContent=kinds[entry.kind];
+  meta.textContent='Photo '+num(n)+' · '+(entry.method==='tiles'?'Tiles + outline':'Original');
+  label.append(meta);
+  view.textContent='View';
+  view.onclick=()=>{
+   el('corrections').close();method=entry.method;show(n);openQuestion(entry.point);
+   surface.scrollIntoView({block:'center'});
+  };
+  remove.textContent='Remove';
+  remove.onclick=()=>{
+   corrections.splice(i,1);listCorrections();
+   if(!corrections.length)el('corrections').close();
+  };
+  row.append(label,view,remove);el('entries').append(row);
+ }
+}
+for(const button of document.querySelectorAll('[data-kind]')){
+ button.onclick=()=>{
+  const state=states[index];
+  if(!state.asking||!state.point)return;
+  const entry={photo:photos[index].id,method,kind:button.dataset.kind,point:[...state.point]};
+  const same=corrections.find(c=>c.photo===entry.photo&&c.method===method&&
+   c.point[0]===entry.point[0]&&c.point[1]===entry.point[1]);
+  if(same)same.kind=entry.kind;
+  else corrections.push(entry);
+  el('feedback').open=false;
+  listCorrections();el('corrections').showModal();
+ };
+}
+el('queue').onclick=()=>el('corrections').showModal();
+el('dismiss').onclick=()=>el('corrections').close();
+el('export').onclick=()=>{
+ if(!corrections.length)return;
+ const file=new Blob([JSON.stringify({batch:'text-fresh-01',corrections},null,2)],{type:'application/json'});
+ const link=document.createElement('a');
+ link.download='sign-corrections.json';link.href=URL.createObjectURL(file);
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
 function render(){
  const state=states[index],item=photos[index],answer=item[method],n=state.pins.length;
  el('practice').hidden=state.revealed||state.asking;

@@ -71,6 +71,7 @@ def build(folder):
     data = [scene(n,folder,scores,reviews,summary) for n in ORDER]
     notes,marks = read(Path('sign_details.json')),read(MARKS)
     for name,item in zip(ORDER,data,strict=True):
+        item['id'] = name
         item['details'] = details(name,marks,notes)
         for m in METHODS:
             item[m]['evidence'] = decisions(name,reviews[m])
