@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subject review · Edition 05</title>
+<style>
+*{box-sizing:border-box}body{background:#151614;color:#f8f4ea;font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:1360px}
+h1{font:normal clamp(38px,6vw,76px) Georgia;margin:0}p,small{color:#bebeb6}p{max-width:72ch}
+nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 0;border-block:1px solid #51534e}
+select{color:inherit;font:inherit;border:1px solid #676962;background:#222420;padding:8px;border-radius:6px}
+label{color:#ffcf72}output{margin-left:auto;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px;margin:24px 0}
+figure{margin:0}svg{width:100%;display:block;background:#0c0d0c;height:clamp(220px,34vw,430px)}
+rect{vector-effect:non-scaling-stroke;stroke-width:2;fill:none}
+summary{cursor:pointer;color:#bcbdb4;font-size:14px}figcaption{margin:10px 0}b{color:#7ee6ca}
+</style>
+<small>EDITION 05　 /　 SUBJECT REVIEW</small>
+<h1>Which subjects were found?</h1>
+<p>Gold dots mark selected subjects. <b>Mint boxes</b> match one mark by name and location. White boxes need review. A match alone says little about the accuracy of the outline.</p>
+<nav>
+<select id="model" aria-label="Detector"><option value="r18">R18</option><option value="dino">Grounding DINO</option></select>
+<select id="arm" aria-label="Selection"><option value="retained">All stable subjects</option><option value="single">Single pick</option></select>
+<label><input type="checkbox" id="marks" checked> Show marks</label>
+<output></output></nav>
+<p id="note"></p>
+<main></main>
+<script>
+const data=__DATA__;
+const get=id=>document.getElementById(id)
+function draw(){
+ let count=0,total=0
+ const model=get('model').value
+ get('note').textContent=model==='dino'?'The prompt includes buildings and people. It omits doors and bridges.':'R18 has a person class. Its vocabulary omits buildings, doors and bridges.'
+ document.querySelector('main').innerHTML=Object.entries(data).map(([name,row],i)=>{
+  const result=row[model][get('arm').value], keys=Object.keys(row.subjects)
+  count+=result.found.length; total+=keys.length
+  const [w,h]=row.size
+  const boxes=result.evidence.map(({box:[x,y,r,b],label,hit})=>
+    `<rect x="${x*w}" y="${y*h}" width="${(r-x)*w}" height="${(b-y)*h}" stroke="${hit?'#7ee6ca':'white'}"><title>${label}</title></rect>`).join('')
+  const dots=get('marks').checked?keys.map(key=>{
+   const [x,y]=row.subjects[key].point
+   return `<circle cx="${x*w}" cy="${y*h}" r="${Math.max(w,h)*.006}" stroke="#241b0b" fill="#ffcf72"><title>${key}</title></circle>`
+  }).join(''):''
+  const views=Object.entries(row[model].views).map(([view,items])=>{
+   const entries=items.filter(e=>e.covered.length).map(e=>e.label+' '+e.score.toFixed(2)+' → '+e.covered.join(', '))
+   return '<div>'+view+' · '+(entries.join(' / ')||'—')+'</div>'
+  }).join('')
+  return `<figure><svg role="img" aria-label="${name}" viewBox="0 0 ${w} ${h}"><image href="${row.src}" width="${w}" height="${h}"/>${boxes}${dots}</svg>
+  <figcaption><small>${String(i+1).padStart(2,'0')}　${name}</small><br>
+  ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':'No selected subjects'}
+  ${result.missed.length?'　Missed '+result.missed.join(', '):''}</figcaption>
+  <details><summary>Raw boxes covering marks · before the 0.50 cutoff</summary>${views}</details></figure>`
+ }).join('')
+ document.querySelector('output').textContent=count+' / '+total+' marked subjects'
+}
+document.querySelector('nav').onchange=draw
+draw()
+</script>
