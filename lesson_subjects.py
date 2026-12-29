@@ -105,6 +105,10 @@ def report(out):
             data = json.loads((out / model / (name + ".json")).read_text())
             row[model] = compare(scene, data)
         rows[name] = row
+    write_review(out, rows, models)
+
+
+def write_review(out, rows, models):
     payload = json.dumps(rows, indent=2)
     page = Path("lesson_subject_review.html").read_text().replace("__DATA__", payload.replace("<", r"\u003c"))
     (out / "scores.json").write_text(payload)

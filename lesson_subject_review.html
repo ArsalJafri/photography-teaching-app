@@ -1,62 +1,133 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Subject review · Edition 05</title>
+<title>Subject review</title>
 <style>
-*{box-sizing:border-box}body{background:#151614;color:#f8f4ea;font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:1360px}
-h1{font:normal clamp(38px,6vw,76px) Georgia;margin:0}p,small{color:#bebeb6}p{max-width:72ch}
-nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 0;border-block:1px solid #51534e}
-select{color:inherit;font:inherit;border:1px solid #676962;background:#222420;padding:8px;border-radius:6px}
-label{color:#ffcf72}output{margin-left:auto;font-variant-numeric:tabular-nums}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px;margin:24px 0}
-figure{margin:0}svg{width:100%;display:block;background:#0c0d0c;height:clamp(220px,34vw,430px)}
-rect{vector-effect:non-scaling-stroke;stroke-width:2;fill:none}
-summary{cursor:pointer;color:#bcbdb4;font-size:14px}figcaption{margin:10px 0}b{color:#7ee6ca}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f5f2e9;--gold:#ffd078;--mint:#85e4cb;--muted:#b9bbb6;--rule:#454743}
+body{background:#151614;color:var(--paper);font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:1380px}
+h1{font:normal clamp(38px,6vw,76px)/1.1 Georgia;margin:.15em 0;letter-spacing:-.035em}
+p,small,summary,a{color:var(--muted)}p{max-width:74ch}small{font-size:12px}a{text-underline-offset:3px}
+nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--rule);background:#151614;position:sticky;top:0;z-index:1}
+select{max-width:100%;color:inherit;font:inherit;border:1px solid #676962;background:#222420;padding:9px;border-radius:6px}
+label,em{font-style:normal;color:var(--gold)}input{accent-color:var(--gold)}output{margin-left:auto;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:38px 28px;margin:24px 0}
+figure{min-width:0;margin:0}svg{width:100%;display:block;background:#0c0d0c;height:clamp(235px,34vw,440px)}
+rect{vector-effect:non-scaling-stroke;stroke-width:2;fill:none}rect.guide{stroke:var(--gold);stroke-width:1.5;stroke-dasharray:4 4}
+summary{cursor:pointer;padding:8px 0;font-size:14px}figcaption{margin:10px 0}b{color:var(--mint);font-weight:550}
+details{border-top:1px solid var(--rule);font-size:14px;overflow-wrap:anywhere}details div{padding:5px 0}
+#note,#delta{margin:.6em 0;font-size:14px}#delta{color:var(--paper)}footer{margin-bottom:3em}
+@media(max-width:620px){nav{gap:8px;font-size:14px;padding:10px 0}select{width:calc(50% - 4px);padding:8px 3px}output{margin-left:0;width:100%}}
+@media(max-height:520px){nav{position:static}}
+.zoom{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button{background:transparent;color:var(--paper);border:1px solid var(--rule);border-radius:5px;cursor:pointer;padding:8px 10px;font:inherit;font-size:13px}
+button:hover,button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
 </style>
-<small>EDITION 05　 /　 SUBJECT REVIEW</small>
-<h1>Which subjects were found?</h1>
-<p>Gold dots mark selected subjects. <b>Mint boxes</b> match one mark by name and location. White boxes need review. A match alone says little about the accuracy of the outline.</p>
+<small id="edition"></small>
+<h1>Subject review</h1>
+<p><em>Gold marks</em> show the subjects selected by hand. <b>Mint boxes</b> match a label and its point. White boxes need review. Select a subject to inspect it up close. Turn on outlines to compare the edges.</p>
 <nav>
-<select id="model" aria-label="Detector"><option value="r18">R18</option><option value="dino">Grounding DINO</option></select>
+<select id="model" aria-label="Detector"></select>
 <select id="arm" aria-label="Selection"><option value="retained">All stable subjects</option><option value="single">Single pick</option></select>
 <label><input type="checkbox" id="marks" checked> Show marks</label>
+<label><input type="checkbox" id="outlines"> Outlines</label>
 <output></output></nav>
+<p id="delta" aria-live="polite"></p>
 <p id="note"></p>
 <main></main>
+<footer><small>Only selected subjects were marked. Additional boxes need individual review. Overlap measures the intersection of two boxes divided by their union.</small></footer>
 <script>
 const data=__DATA__;
 const get=id=>document.getElementById(id)
-if(Object.values(data)[0].study){
- get('model').add(new Option('DINO · four classes','study'))
- get('model').value='study'
+const first=Object.values(data)[0], independent=Boolean(first.extended)
+const labels={r18:'R18',dino:'DINO · original',study:'DINO · four classes',extended:'DINO · extended'}
+const notes={
+ r18:'R18 includes people and omits buildings, doors and bridges.',
+ dino:'The original list includes people, buildings, animals and boats. It omits doors and bridges.',
+ study:'Person, building, bridge and door. '+(independent?'The four categories were fixed on the earlier lesson set.':'Chosen after reviewing these lesson photos.'),
+ extended:'The original list with bridge and door added.'
+}
+get('edition').textContent=independent?'INDEPENDENT CHECK　 /　 LOCAL PHOTOGRAPHS':'EDITION 05　 /　 SUBJECT REVIEW'
+for(const [key,title] of Object.entries(labels))if(first[key])get('model').add(new Option(title,key))
+get('model').value=independent?'dino':first.study?'study':'r18'
+const percent=n=>Number((100*n).toFixed(1))+'%'
+function area([l,t,r,b]){return percent((r-l)*(b-t))}
+const focusByPhoto=new Map()
+function crop([x,y,r,b],w,h){
+ const width=(r-x)*w,height=(b-y)*h
+ const side=Math.min(Math.max(w,h),Math.max(width,height)*1.65)
+ const dx=Math.min(side,w),dy=Math.min(side,h)
+ const left=Math.min(w-dx,Math.max(0,(x+r)*w/2-dx/2))
+ const top=Math.min(h-dy,Math.max(0,(y+b)*h/2-dy/2))
+ return [left,top,dx,dy].join(' ')
 }
 function draw(){
- let count=0,total=0
- const model=get('model').value
- get('note').textContent=model==='study'?'Same prompt on every photo · person, building, bridge, door. Chosen after reviewing these examples.':model==='dino'?'The prompt includes buildings and people. It omits doors and bridges.':'R18 has a person class. Its vocabulary omits buildings, doors and bridges.'
+ let count=0,total=0,gained=0,lost=0,unassigned=0,repeats=0
+ const model=get('model').value, arm=get('arm').value
+ get('note').textContent=notes[model]
  document.querySelector('main').innerHTML=Object.entries(data).map(([name,row],i)=>{
-  const result=row[model][get('arm').value], keys=Object.keys(row.subjects)
-  count+=result.found.length; total+=keys.length
+  const result=row[model][arm], keys=Object.keys(row.subjects), baseline=row.dino[arm].found
+  const plus=result.found.filter(k=>!baseline.includes(k)), minus=baseline.filter(k=>!result.found.includes(k))
+  gained+=plus.length;lost+=minus.length
+  count+=result.found.length;total+=keys.length
   const [w,h]=row.size
-  const boxes=result.evidence.map(({box:[x,y,r,b],label,hit})=>
-    `<rect x="${x*w}" y="${y*h}" width="${(r-x)*w}" height="${(b-y)*h}" stroke="${hit?'#7ee6ca':'white'}"><title>${label}</title></rect>`).join('')
+  const options=keys.map(k=>[k,row.subjects[k].box])
+  result.evidence.forEach((e,index)=>{
+   if(!e.hit||e.repeat)options.push(['Box '+(index+1)+' · '+e.label,e.box])
+  })
+  const active=focusByPhoto.get(name)
+  const selected=options.find(([key])=>key===active)
+  const view=selected?crop(selected[1],w,h):[0,0,w,h].join(' ')
+  const buttons=options.length?'<div class="zoom">'+[['Full photo'],...options].map(([key],index)=>
+   `<button type="button" aria-pressed="${index?key===active:!selected}" data-index="${index}">${key}</button>`).join('')+'</div>':''
+  function rect([x,y,r,b],title,attrs){
+   return `<rect x="${x*w}" y="${y*h}" width="${(r-x)*w}" height="${(b-y)*h}" ${attrs}><title>${title}</title></rect>`
+  }
+  const boxes=result.evidence.map(e=>rect(e.box,e.label,'stroke="'+(e.hit&&!e.repeat?'#85e4cb':'white')+'"')).join('')
+  const guides=get('outlines').checked?keys.map(k=>rect(row.subjects[k].box,k,'class="guide"')).join(''):''
   const dots=get('marks').checked?keys.map(key=>{
    const [x,y]=row.subjects[key].point
-   return `<circle cx="${x*w}" cy="${y*h}" r="${Math.max(w,h)*.006}" stroke="#241b0b" fill="#ffcf72"><title>${key}</title></circle>`
+   return `<circle cx="${x*w}" cy="${y*h}" r="${Math.max(...view.split(' ').slice(2))*.006}" stroke="#241b0b" fill="#ffcf72"><title>${key}</title></circle>`
   }).join(''):''
-  const extras=result.evidence.filter(e=>!e.hit || e.repeat).map(e=>e.label+(e.repeat?' (repeat)':''))
+  const extras=result.evidence.filter(e=>!e.hit||e.repeat).map(e=>{
+   if(e.repeat)repeats++;else unassigned++
+   return e.label+(e.repeat?' (repeat)':'')+' · '+area(e.box)+' of frame'
+  })
   const views=Object.entries(row[model].views).map(([view,items])=>{
-   const entries=items.filter(e=>e.covered.length).map(e=>e.label+' '+e.score.toFixed(3)+' · '+Math.round(100*(e.box[2]-e.box[0])*(e.box[3]-e.box[1]))+'% of frame → '+e.covered.join(', '))
+   const entries=items.filter(e=>e.covered.length).map(e=>e.label+' '+e.score.toFixed(3)+' · '+area(e.box)+' of frame → '+e.covered.join(', '))
    return '<div>'+view+' · '+(entries.join(' / ')||'—')+'</div>'
   }).join('')
-  return `<figure><svg role="img" aria-label="${name}" viewBox="0 0 ${w} ${h}"><image href="${row.src}" width="${w}" height="${h}"/>${boxes}${dots}</svg>
+  const matches=result.evidence.filter(e=>e.hit).map(e=>e.hit+' · '+percent(e.iou)+' overlap')
+  const c=row.credit
+  const source=c?`<small><a href="${c.source}">${c.artist}</a> · <a href="${c.terms}">${c.license}</a></small>`:''
+  return `<figure><svg role="img" aria-label="${name}" viewBox="${view}"><image href="${row.src}" width="${w}" height="${h}"/>${boxes}${guides}${dots}</svg>
   <figcaption><small>${String(i+1).padStart(2,'0')}　${name}</small><br>
-  ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':'No selected subjects'}
-  ${result.missed.length?'　Missed '+result.missed.join(', '):''}${extras.length?'<br>Review · '+extras.join(', '):''}</figcaption>
-  <details><summary>Raw boxes covering marks · before the 0.50 cutoff</summary>${views}</details></figure>`
+  ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':independent?'Landscape control':'No selected subjects'}
+  ${result.missed.length?'　Missed '+result.missed.join(', '):''}
+  ${plus.length?'<br>Gained · '+plus.join(', '):''}${minus.length?'<br>Lost · '+minus.join(', '):''}
+  ${extras.length?'<br>Review · '+extras.join(' / '):''}</figcaption>
+  ${buttons}<details><summary>Box overlap and raw scores</summary>${matches.join('<br>')}
+  <div>Boxes covering marks before the 0.50 cutoff</div>${views}</details>${source}</figure>`
  }).join('')
  document.querySelector('output').textContent=count+' / '+total+' marked subjects'
+ get('delta').textContent=(model==='dino'?'Original DINO':gained+' gained · '+lost+' lost vs original DINO')+'　 /　 '+unassigned+' unmatched · '+repeats+' repeated'
 }
-document.querySelector('nav').onchange=draw
+document.querySelector('main').onclick=event=>{
+ const button=event.target.closest('button')
+ if(!button)return
+ const figure=button.closest('figure'),name=figure.querySelector('svg').getAttribute('aria-label')
+ const index=Number(button.dataset.index)
+ if(index)focusByPhoto.set(name,button.textContent)
+ else focusByPhoto.delete(name)
+ const i=[...document.querySelectorAll('figure')].indexOf(figure)
+ draw()
+ document.querySelectorAll('figure')[i].querySelectorAll('button')[index].focus({preventScroll:true})
+}
+document.querySelector('nav').onchange=()=>{
+ for(const [name,key] of focusByPhoto)if(!Object.hasOwn(data[name].subjects,key))focusByPhoto.delete(name)
+ draw()
+}
 draw()
 </script>
+</html>

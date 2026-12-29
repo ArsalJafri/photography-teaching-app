@@ -1,0 +1,24 @@
+{
+  "precision-01/r18.jpg": {
+    "railway bridge": ["bridge",[324,122],[154,94,473,209]],
+    "near rower": ["person",[361,255],[348,229,397,276]],
+    "far rower": ["person",[198,207],[192,197,206,214]],
+    "rowing shell": ["boat",[333,285],[277,264,421,300]]
+  },
+  "subject-validation-01/l3.jpg": {"stone bridge": ["bridge",[215,335],[153,299,435,403]]},
+  "boats-paired-01/t20.jpg": {
+    "church": ["building",[342,170],[196,20,540,329]],
+    "arched door": ["door",[334,311],[325,289,343,328]],
+    "moored boat": ["boat",[508,372],[426,352,585,386]]
+  },
+  "area-trial-01/f34.jpg": {
+    "lighthouse": ["building",[269,274],[184,136,349,520]],
+    "person on pier": ["person",[608,466],[586,428,628,511]]
+  },
+  "subject-validation-01/a3.jpg": {"Roy’s sign": ["sign",[642,184],[473,53,757,388]]},
+  "attention-new-01/c02.jpg": {"ginger cat": ["cat",[403,291],[16,166,825,637]]},
+  "semantic-01/s12.jpg": {"sailing ship": ["boat",[513,342],[269,88,632,394]]},
+  "visibility-01/v29.jpg": {"rescuer": ["person",[568,548],[479,504,676,906]]},
+  "commons/l35.jpg": {},
+  "commons/l10.jpg": {}
+}
