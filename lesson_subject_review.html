@@ -49,16 +49,19 @@ button:hover,button[aria-pressed=true]{color:var(--gold);border-color:currentCol
 const data=__DATA__;
 const get=id=>document.getElementById(id)
 const first=Object.values(data)[0], independent=Boolean(first.extended)
-const labels={r18:'R18',dino:'DINO · original',study:'DINO · four classes',extended:'DINO · extended'}
+const bridgeStudy=Boolean(first.bridge)
+const baselineModel=bridgeStudy?'extended':'dino'
+const labels={bridge:'DINO · bridge only',r18:'R18',dino:'DINO · original',study:'DINO · four classes',extended:'DINO · extended'}
 const notes={
+ bridge:'Only bridge labels are shown. The one-word query is the same for every photo.',
  r18:'R18 includes people and omits buildings, doors and bridges.',
  dino:'The original list includes people, buildings, animals and boats. It omits doors and bridges.',
  study:'Person, building, bridge and door. '+(independent?'The four categories were fixed on the earlier lesson set.':'Chosen after reviewing these lesson photos.'),
  extended:'The original list with bridge and door added.'
 }
-get('edition').textContent=first.diagnostics?'FOUR VIEWS　 /　 SUBJECT STABILITY':independent?'INDEPENDENT CHECK　 /　 LOCAL PHOTOGRAPHS':'EDITION 05　 /　 SUBJECT REVIEW'
+get('edition').textContent=bridgeStudy?'BRIDGES　 /　 MARKS AND CONTROLS':first.diagnostics?'FOUR VIEWS　 /　 SUBJECT STABILITY':independent?'INDEPENDENT CHECK　 /　 LOCAL PHOTOGRAPHS':'EDITION 05　 /　 SUBJECT REVIEW'
 for(const [key,title] of Object.entries(labels))if(first[key])get('model').add(new Option(title,key))
-get('model').value=independent?'dino':first.study?'study':'r18'
+get('model').value=bridgeStudy?'bridge':independent?'dino':first.study?'study':'r18'
 const percent=n=>Number((100*n).toFixed(1))+'%'
 function area([l,t,r,b]){return percent((r-l)*(b-t))}
 const focusByPhoto=new Map()
@@ -106,11 +109,14 @@ function diagnosticPanel(item,model,preview){
  </section>`
 }
 function draw(){
- let count=0,total=0,gained=0,lost=0,unassigned=0,repeats=0
+ let controlCount=0,controlErrors=0,count=0,total=0,gained=0,lost=0,unassigned=0,repeats=0
  const model=get('model').value, arm=get('arm').value
- get('note').textContent=notes[model]
+ get('note').textContent=notes[model]+(bridgeStudy&&model==='extended'?' Only bridge predictions are shown.':'')
  document.querySelector('main').innerHTML=Object.entries(data).map(([name,row],i)=>{
-  const result=row[model][arm], keys=Object.keys(row.subjects), baseline=row.dino[arm].found
+  const result=row[model][arm], keys=Object.keys(row.subjects), baseline=row[baselineModel][arm].found
+  if(bridgeStudy&&!keys.length){
+   controlCount++;if(result.evidence.length)controlErrors++
+  }
   const plus=result.found.filter(k=>!baseline.includes(k)), minus=baseline.filter(k=>!result.found.includes(k))
   gained+=plus.length;lost+=minus.length
   count+=result.found.length;total+=keys.length
@@ -150,7 +156,7 @@ function draw(){
   const source=c?`<small><a href="${c.source}">${c.artist}</a> · <a href="${c.terms}">${c.license}</a></small>`:''
   return `<figure><svg role="img" aria-label="${name}" viewBox="${view}"><image href="${row.src}" width="${w}" height="${h}"/>${boxes}${guides}${dots}</svg>
   <figcaption><small>${String(i+1).padStart(2,'0')}　${name}</small><br>
-  ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':independent?'Landscape control':'No selected subjects'}
+  ${keys.length?'<b>'+result.found.length+' / '+keys.length+'　'+result.found.join(', ')+'</b>':bridgeStudy?'No bridge · control':independent?'Landscape control':'No selected subjects'}
   ${result.missed.length?'　Missed '+result.missed.join(', '):''}
   ${plus.length?'<br>Gained · '+plus.join(', '):''}${minus.length?'<br>Lost · '+minus.join(', '):''}
   ${extras.length?'<br>Review · '+extras.join(' / '):''}</figcaption>
@@ -158,7 +164,7 @@ function draw(){
   <div>Boxes covering marks before the 0.50 cutoff</div>${views}</details>${source}</figure>`
  }).join('')
  document.querySelector('output').textContent=count+' / '+total+' marked subjects'
- get('delta').textContent=(model==='dino'?'Original DINO':gained+' gained · '+lost+' lost vs original DINO')+'　 /　 '+unassigned+' unmatched · '+repeats+' repeated'
+ get('delta').textContent=(model===baselineModel?labels[baselineModel]:gained+' gained · '+lost+' lost vs '+labels[baselineModel])+'　 /　 '+unassigned+' unmatched · '+repeats+' repeated'+(bridgeStudy?' · '+controlErrors+' / '+controlCount+' controls flagged':'')
 }
 document.querySelector('main').onclick=event=>{
  const button=event.target.closest('button')
