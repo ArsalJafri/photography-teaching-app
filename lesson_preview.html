@@ -122,6 +122,10 @@ details p{font-size:13px;margin:8px 0}
 <button id="uncropped">Full photo</button>
 <button id="compare">Try reframing</button>
 </div>
+<div id="drawing" class="choices" role="group" aria-label="Negative space guide" hidden>
+<button id="pen" aria-pressed="true">Pen strokes</button>
+<button id="box" aria-pressed="false">Outline</button>
+</div>
 <div id="timing" class="choices" role="group" aria-label="Draw lines" hidden>
 <button id="sequential" aria-pressed="false">One at a time</button>
 <button id="together" aria-pressed="true">All at once</button>
@@ -274,48 +278,62 @@ function traceLabel(demo,t){
   if(together)return label+' · '+Math.round(t*100)+'%'
   return 'Line '+Math.ceil(tracePosition(t,count))+' of '+count
 }
-// Reveal equal spans from the photograph without adding blur or sharpening.
-function compareDetails({areas},scale,t){
-  const {width}=clearInk()
-  const reveal=smooth(t/.85)
-  if(!reveal || !image.naturalWidth)return
-  brush.fillStyle='rgba(0,0,0,'+.38*reveal+')'
-  brush.fillRect(0,0,width,ink.height)
-  for(const {rect:[x,y,r,b]} of areas){
-    const span=r-x, cx=(x+r)*scale/2, cy=(y+b)*scale/2
-    const radius=span*scale/2*(1+1.85*reveal)
-    brush.save()
-    brush.globalAlpha=reveal
-    brush.beginPath()
-    brush.arc(cx,cy,radius,0,Math.PI*2)
-    brush.clip()
-    brush.drawImage(image,x,y,span,span,cx-radius,cy-radius,2*radius,2*radius)
-    brush.strokeStyle='white'
-    brush.lineWidth=3
-    brush.stroke()
-    brush.restore()
+// Sweep a continuous pen across parallel diagonals, clipped to the quiet area.
+function hatch(left,top,right,bottom){
+  const path=[]
+  const width=right-left, height=bottom-top
+  const count=53
+  for(let i=0;i<=count;i++){
+    const offset=(width+height)*(i+.18*Math.sin(i*7.3))/count
+    const high=[left+Math.min(width,offset),top+Math.max(0,offset-width)]
+    const low=[left+Math.max(0,offset-height),top+Math.min(height,offset)]
+    // Deterministic variation keeps the same stroke under the scrubber.
+    high[0]+=10*Math.cos(i*3.5)
+    high[1]+=15*Math.sin(i*5)
+    low[0]+=12*Math.sin(i*4.7)
+    low[1]+=18*Math.cos(i*4)
+    const [start,end]=i%2?[low,high]:[high,low]
+    path.push(start,[(start[0]+end[0])/2+4*Math.sin(i*2),(start[1]+end[1])/2],end)
   }
+  return path
 }
 
-function snowfield(demo,scale,t){
-  const {width}=clearInk()
+function snowfield({areas},scale,t){
+  const {width,dpi}=clearInk()
   if(!t)return
-  const [person,snow]=demo.areas
-  const [,top,,bottom]=snow.rect
-  const [x,y,r,b]=person.rect
-  const shade=smooth(t/.4)*(1-smooth((t-.52)/.48))
-  const edge=(bottom-(bottom-top)*shade)*scale
-  brush.fillStyle='rgba(10,12,15,.86)'
-  brush.fillRect(0,edge,width,bottom*scale-edge)
-  brush.strokeStyle='rgba(255,255,255,'+shade+')'
-  brush.lineWidth=1.3
-  brush.beginPath()
-  brush.moveTo(0,edge)
-  brush.lineTo(width,edge)
-  brush.stroke()
-  brush.beginPath()
-  brush.arc((x+r)*scale/2,(y+b)*scale/2,(b-y)*scale*.7,-Math.PI/2,Math.PI*(2*smooth(t/.38)-.5))
-  brush.stroke()
+  const [x,y,r,b]=areas[0].rect
+  const [l,top,right,bottom]=areas[1].rect
+  const circle=Array.from({length:81},(_,i)=>{
+    const angle=Math.PI*(i/40-.5),radius=(b-y)*.68
+    return [(x+r)/2+radius*Math.cos(angle),(y+b)/2+radius*Math.sin(angle)]
+  })
+  strokePath(circle,scale,smooth(t/.2),'arch',width,dpi)
+  if(t<=.17)return
+  const pen=get('pen').getAttribute('aria-pressed')==='true'
+  const path=pen?hatch(l,top,right,bottom):[[right,top],[l,top],[l,bottom],[right,bottom],[right,top]]
+  strokePath(path,scale,Math.min(1,(t-.17)/.8),'arch',width,dpi)
+}
+
+function beam({rays},scale,t){
+  const {width,dpi}=clearInk()
+  if(!t)return
+  brush.save()
+  brush.globalAlpha=1-.65*smooth((t-.7)/.3)
+  for(const ray of rays)strokePath(ray,scale,smooth(t/.7),'arch',width,dpi)
+  brush.restore()
+}
+
+function restoreColor(areas,t,scale){
+  const focus=get('focus')
+  const muted=smooth(t/.2)*(1-smooth((t-.75)/.25))
+  image.style.filter='grayscale('+muted+') contrast('+(1-.2*muted)+')'
+  focus.hidden=false
+  focus.style.opacity=1
+  focus.style.maskImage=areas.slice(0,2).map(({rect},i)=>{
+    const center=(rect[1]+rect[3])*scale/2
+    const radius=(i?90:70)*scale*smooth((t-.2-i*.26)/.24)
+    return 'linear-gradient(transparent '+(center-radius)+'px,black '+(center-radius*.55)+'px,black '+(center+radius*.55)+'px,transparent '+(center+radius)+'px)'
+  }).join(',')
 }
 
 function render(){
@@ -346,17 +364,32 @@ function render(){
   detail.style.transform=image.style.transform
   const tracing=mode==='trace'
   reveal(!playing || (crop && direction===-1 ? t===0 : t===1))
-  const overlay=tracing?drawTrace:mode==='space'?snowfield:mode==='detailStudy'?compareDetails:null
+  const overlay=tracing?drawTrace:edition?{space:snowfield,tone:beam}[mode]:null
   ink.hidden=!overlay||original
-  if(!ink.hidden)overlay(demo,scale,t)
+  if(!ink.hidden)overlay(overlay===beam?row.study:demo,scale,t)
   const studying=color||mode==='tone'
   // First quarter fades the photo down. The sampled neighborhoods return first.
   const strength=smooth(t/.25)*(1-smooth((t-.5)/.5))
   image.style.filter='none'
   get('focus').hidden=true
-  const saturation=mode==='grade'?100-(100-row.study.saturation)*t:100
+  const focus=get('focus')
+  let saturation=100
+  if(mode==='grade'){
+    const [high,low]=row.study.saturation
+    saturation+= (high-100)*smooth(t/.36)+(low-high)*smooth((t-.55)/.4)
+  }
   if(mode==='grade' && !original){
     image.style.filter='saturate('+saturation+'%)'
+  }else if(mode==='detailStudy' && !original && t>0){
+    focus.hidden=false
+    focus.style.maskImage='none'
+    focus.style.opacity=smooth(t)
+  }else if(edition && color && !original && t>0){
+    restoreColor(demo.areas,t,scale)
+  }else if(edition && mode==='tone' && !original){
+    const amount=smooth((t-.45)/.35)
+    image.style.filter='brightness('+(1-.55*amount)+')'
+    focusAreas([demo.areas[0].rect],w,h,x,y,scale,amount)
   }else if(thirds && !original){
     // Draw the grid in photo coordinates, then reveal the sampled area.
     const emphasis=showMarks?1:smooth((t-.42)/.28)*(1-smooth((t-.82)/.18))
@@ -380,8 +413,10 @@ function render(){
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   if(!original && t>0){
     if(mode==='grade')get('state').textContent='Simulation · '+Math.round(saturation)+'% saturation'
-    if(mode==='space')get('state').textContent=t===1?'Full snowfield':t<.4?'Covering the snow':t<=.52?'Snow covered':'Restoring space'
-    if(mode==='detailStudy')get('state').textContent='Detail · '+(1+1.85*smooth(t/.85)).toFixed(1)+'×'
+    if(mode==='space')get('state').textContent=t<.17?'Skier':'Negative space'
+    if(edition && color)get('state').textContent=t<=.2?'Muting color':t<.46?'Sky':t<.75?'Reflection':t<1?'Color returns':'Full color'
+    if(edition && mode==='tone')get('state').textContent=t<.7?'Direction of light':'Pool of light'
+    if(mode==='detailStudy')get('state').textContent='Simulated background blur'
   }
   get('original').setAttribute('aria-pressed',original)
   get('original').textContent=original?'Back to study':'Original'
@@ -415,8 +450,8 @@ function play(){
   if(mode==='color'||mode==='tone'||mode==='framing')showMarks=false
   if(mode!=='crop' && slider.value==='1000' && !reduced.matches)slider.value=0
   if(mode==='framing' && slider.value==='0')gridVisible=true
-  if(reduced.matches && mode==='space'){
-    seek(slider.value==='0'?450:slider.value==='450'?1000:0)
+  if(reduced.matches && edition && reviewStops[mode]){
+    seek(reviewStops[mode].find(stop=>stop>Number(slider.value))??0)
     return
   }
   if(reduced.matches && (mode==='tone'||mode==='color')){
@@ -440,7 +475,7 @@ function play(){
   const begin=performance.now()
   const end=direction===1?1000:0
   const delay=start===0?800:0
-  const durationMs={trace:3800*count,framing:3800,crop:2600,color:4600,tone:4600,grade:3800,detailStudy:3800,space:4800}
+  const durationMs={trace:3800*count,framing:3800,crop:2600,color:4600,tone:4600,grade:6000,detailStudy:3800,space:4800}
   const duration=durationMs[mode]*Math.abs(end-start)/1000
   function step(now){
     const t=Math.min(1,Math.max(0,(now-begin-delay)/duration))
@@ -452,8 +487,9 @@ function play(){
   }
   frame=requestAnimationFrame(step)
 }
+const reviewStops={space:[170,1000],tone:[600,1000],color:[200,450,740,1000],grade:[450,1000]}
 function presentStudy(row,key){
-  const copy=key==='crop'?row.crop:row.study
+  const copy=key==='crop'?row.crop:key==='trace'&&row.foreground?row.foreground:row.study
   for(const field of ['cue','title'])get(field).innerHTML=copy[field]
   for(const field of ['watch','takeaway','exercise','label'])get(field).textContent=copy[field]
   const [w,h]=row.dimensions
@@ -465,14 +501,22 @@ function presentStudy(row,key){
     }
   }
   get('numbers').textContent=notes.join('\n')
-  const ends={space:'Full snowfield',grade:copy.saturation+'% saturation',detailStudy:'Compare details'}
-  if(ends[key]){
-    get('from').textContent='Photo'
-    get('to').textContent=ends[key]
+  const controls={
+    space:['Skier','Snowfield'],grade:['Pushed','Restrained'],detailStudy:[null,'Soft background'],
+    color:['Sky','Full color'],tone:['Beam','Pavilion']
   }
-  get('marks').hidden=!!ends[key]
-  get('muted').hidden=!['color','tone','space'].includes(key)
-  if(key==='space')get('muted').textContent='Cover snow'
+  get('drawing').hidden=key!=='space'
+  get('marks').hidden=!!controls[key]
+  get('muted').hidden=!controls[key]?.[0]
+  if(controls[key]){
+    const [middle,end]=controls[key]
+    get('from').textContent='Photo'
+    get('muted').textContent=middle
+    get('to').textContent=end
+  }
+  for(const button of document.querySelectorAll('nav button')){
+    button.setAttribute('aria-pressed',button.dataset.mode===(key==='crop'?'framing':key))
+  }
   stage.classList.toggle('vertical',h>w)
   image.alt=copy.watch
 }
@@ -644,22 +688,25 @@ function select(n){
   const item=strip.children[index]
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
   image.onload=null
-  if(row.image)get('detail').src=image.src=row.image
+  if(row.image){
+    image.src=row.image
+    get('detail').src=row.comparison||row.image
+  }
   if(edition && document.querySelector('nav').dataset.image!==row.image){
     const nav=document.querySelector('nav')
     nav.dataset.image=row.image
     nav.replaceChildren()
-    rows.forEach((other,i)=>{
-      if(other.image!==row.image)return
+    function tab(label,key,action){
       const button=document.createElement('button')
-      button.textContent=other.study.short
-      button.dataset.index=i
-      button.onclick=()=>select(i)
+      button.textContent=label
+      button.dataset.mode=key
+      button.onclick=action
       nav.append(button)
+    }
+    rows.forEach((other,i)=>{
+      if(other.image===row.image)tab(other.study.short,other.mode,()=>select(i))
     })
-  }
-  if(edition)for(const button of document.querySelectorAll('nav button')){
-    button.setAttribute('aria-pressed',Number(button.dataset.index)===index)
+    if(row.foreground)tab(row.foreground.short,'trace',()=>lesson('trace'))
   }
   lesson(row.mode||modes.find(k=>available(row,k)))
   if(mode && !image.complete)image.onload=()=>{
@@ -707,7 +754,15 @@ for(const id of ['sequential','together']){
     play()
   }
 }
-get('muted').onclick=()=>seek(mode==='space'?450:250)
+for(const id of ['pen','box']){
+  get(id).onclick=()=>{
+    get('pen').setAttribute('aria-pressed',id==='pen')
+    get('box').setAttribute('aria-pressed',id==='box')
+    lesson('space')
+    if(reduced.matches)seek(1000)
+  }
+}
+get('muted').onclick=()=>seek(edition?(mode==='color'?450:reviewStops[mode][0]):250)
 get('uncropped').onclick=()=>lesson('framing')
 get('compare').onclick=()=>lesson('crop')
 get('grid').onclick=()=>{gridVisible=!gridVisible;render()}

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from photo_probe import LINEAR
 
@@ -33,18 +33,32 @@ def studies():
                 if list(image.size) != photo["dimensions"]:
                     raise ValueError(f"Changed dimensions for {name}")
                 for mode, lesson in lessons.items():
-                    if mode == "crop":
+                    if mode in ("crop", "foreground"):
                         continue
                     row = dict(name=name, dimensions=list(image.size), image=photo["image"],
                                mode=mode, study=lesson, reviewed=True, released=False)
                     if mode == "trace":
                         row["trace"] = photo["trace"]
                     elif mode == "framing":
-                        row.update(framing=photo["framing"], color=photo["color"], crop=lessons["crop"])
+                        row.update(framing=photo["framing"], color=photo["color"], crop=lessons["crop"],
+                                   foreground=lessons["foreground"], trace=photo["trace"])
                     elif "regions" in lesson:
                         row[mode] = dict(areas=list(samples(image, lesson["regions"])))
+                    if mode == "detailStudy":
+                        row["comparison"] = "soft-background.png"
                     rows.append(row)
     return sorted(rows, key=lambda row: row["study"]["id"])
+
+
+def soften_background(image, lesson):
+    mask = Image.new("L", image.size)
+    ImageDraw.Draw(mask).polygon([tuple(p) for p in lesson["background"]], fill=255)
+    # Blur only background pixels so the red clothing cannot bleed onto the hills.
+    background = image.convert("RGBA")
+    background.putalpha(mask)
+    blurred = background.convert("RGBa").filter(
+        ImageFilter.GaussianBlur(lesson["blur"])).convert("RGBA")
+    return Image.composite(blurred.convert("RGB"), image, mask.filter(ImageFilter.GaussianBlur(2)))
 
 
 def build(out):
@@ -53,6 +67,10 @@ def build(out):
     out.mkdir(parents=True, exist_ok=False)
     for filename in {row["image"] for row in rows}:
         (out / filename).write_bytes((GALLERY / filename).read_bytes())
+    for row in rows:
+        if "comparison" in row:
+            with Image.open(GALLERY / row["image"]) as image:
+                soften_background(image, row["study"]).save(out / row["comparison"])
     data = json.dumps(rows, ensure_ascii=False, indent=2)
     (out / "measurements.json").write_text(data)
     (out / "index.html").write_text(template.replace("/*DATA*/[]", data.replace("<", r"\u003c")))

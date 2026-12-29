@@ -11,6 +11,15 @@
       "exercise": "Turn on the grid. Place a building on a vertical line, then just beyond it. Compare how much of the landscape stays in view.",
       "numbers": "In the 960 × 243 photo, the sampled red wall is centered near (694, 114). That puts it 54 pixels to the right of the vertical third at x = 640. The point marks a detail of the house."
     },
+    "foreground": {
+      "id": 10, "short": "Foreground", "label": "Depth and foreground",
+      "cue": "Follow <em>the field.</em>",
+      "title": "A meadow <em>before the mountains.</em>",
+      "watch": "A strip of yellow flowers fills the lower half of the frame. The red buildings sit just above it.",
+      "takeaway": "The flowers give the eye a nearby starting point. The houses form a middle layer before the mountains.",
+      "exercise": "Lower your phone until grass fills the bottom of a landscape. Compare the view with a second shot taken standing tall.",
+      "numbers": "The line follows the transition into the flowered field near halfway down the photograph. It shows a visual layer, not a measured distance."
+    },
     "crop": {
       "id": 6,
       "short": "Thirds",

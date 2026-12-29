@@ -10,7 +10,7 @@ from teaching_demo import GALLERY, ROOT, build, samples, studies
 def test_lesson_catalog():
     entries = [lesson for file in ("composition.json", "studies.json")
                for group in json.loads((ROOT / file).read_text()).values()
-               for key, lesson in group.items() if key != "crop"]
+               for key, lesson in group.items() if key not in ("crop", "foreground")]
     assert sorted(entry["id"] for entry in entries) == list(range(6, 16))
     for entry in entries:
         assert all(entry[field] for field in ("short", "label", "cue", "title", "watch",
@@ -38,19 +38,21 @@ def test_reviewed_sources_and_relationships():
     assert [r["trace"]["kind"] for r in rows[1:5]] == ["leading", "symmetry", "arch", "layer"]
     assert rows[0]["framing"]["anchor"] == [694, 114]
     assert rows[0]["framing"]["added_width"] == 88
-    assert rows[3]["image"] == rows[6]["image"]
-    assert rows[7]["image"] == rows[9]["image"]
+    assert rows[0]["trace"]["kind"] == "layer"
+    assert rows[0]["foreground"]["id"] == 10
     skier, snow = rows[5]["space"]["areas"]
     assert skier["rect"][3] < snow["rect"][1]
-    leaves, walker = rows[6]["tone"]["areas"]
-    assert leaves["luminance"] > walker["luminance"]
-    sleeve, terraces, other, flowers = rows[7]["color"]["areas"]
-    assert all(a["rgb"][0] > max(a["rgb"][1:]) for a in [sleeve, other, flowers])
-    assert terraces["rgb"][1] == max(terraces["rgb"])
-    assert rows[8]["study"]["saturation"] == 20
-    for area in rows[9]["detailStudy"]["areas"]:
-        x, y, r, b = area["rect"]
-        assert r-x == b-y == 120
+    floor, wall = rows[6]["tone"]["areas"]
+    assert floor["luminance"] > wall["luminance"]
+    left, right = rows[6]["study"]["rays"]
+    assert left[-1][0] < floor["rect"][0] < floor["rect"][2] < right[-1][0]
+    sky, reflection, upper = rows[7]["color"]["areas"]
+    assert upper["rect"][3] < sky["rect"][1] < reflection["rect"][1]
+    for region in (sky, reflection):
+        red, green, blue = region["rgb"]
+        assert red > green > blue
+    high, low = rows[8]["study"]["saturation"]
+    assert high > 100 > low > 0
 
 
 @local
@@ -66,6 +68,13 @@ def test_standalone_edition_preserves_reviewed_inputs(tmp_path):
         "a30.png": "77771136849640f4", "doorway-crop.png": "d567817a1965d75c",
         "l7.png": "795b6ca22a987586", "l29.png": "bc4ef3e89e9c234e",
         "p20.png": "d3d2f04e5595c7a7", "l37.png": "a1dba521d6e5f6ee",
+        "a2.png": "48541f085a20339f", "l0.png": "9ea83d68e5597c7c",
     }
+    portrait = rows[9]
+    face, hills = portrait["detailStudy"]["areas"]
+    with Image.open(out / portrait["image"]) as before, Image.open(out / portrait["comparison"]) as after:
+        assert before.size == after.size
+        assert before.crop(face["rect"]).tobytes() == after.crop(face["rect"]).tobytes()
+        assert before.crop(hills["rect"]).tobytes() != after.crop(hills["rect"]).tobytes()
     with pytest.raises(FileExistsError):
         build(out)

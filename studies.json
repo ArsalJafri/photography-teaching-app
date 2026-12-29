@@ -3,58 +3,64 @@
     "space": {
       "id": 11, "short": "Space", "label": "Negative space",
       "cue": "Look below <em>the skier.</em>",
-      "title": "A figure in <em>a field of white.</em>",
-      "watch": "The tracks curl around the skier. Below the bend, the snow stretches to the edge with barely a mark.",
-      "takeaway": "That quiet stretch is negative space. It makes the skier look small and the sweep of the tracks easier to see.",
-      "exercise": "Place a friend near the far edge of an empty court. Tilt down to include more floor and compare their sense of scale.",
-      "numbers": "The guide shades the lower snowfield, then lets it fill the frame again. The boundary marks a region of interest, not a physical edge.",
-      "regions": {"skier": [499, 912, 550, 1036], "snow": [0, 1100, 960, 1444]}
+      "title": "One skier, <em>all that snow.</em>",
+      "watch": "The tracks bend tightly around the skier. Below them, a whole stretch of snow has almost no marks.",
+      "takeaway": "That empty foreground gives the skier a sense of scale. Cover it with your hand and the figure feels less alone.",
+      "exercise": "Frame a friend at the far end of a court. Tilt down to include more empty floor and compare the two pictures.",
+      "numbers": "The circle marks the skier. Both guides mark the same quiet stretch below the tracks.",
+      "regions": {"skier": [499, 912, 550, 1036], "snow": [43, 1110, 917, 1400]}
     }
   },
-  "doorway-crop.png": {
+  "l0.png": {
     "tone": {
       "id": 12, "short": "Light", "label": "Light and shadow",
-      "cue": "Watch <em>the walker.</em>",
-      "title": "Light draws <em>the silhouette.</em>",
-      "watch": "The walker’s head stands out against sunlit leaves. The legs nearly disappear against the dark floor.",
-      "takeaway": "A bright background can describe a figure’s outline even when the face falls into shadow.",
-      "exercise": "Photograph a friend in a shady doorway. Shift sideways until their profile clears the doorpost and meets the light.",
-      "numbers": "Median relative luminance runs from 0 for black to 1 for white. The animation changes display contrast.",
-      "regions": {"leaves": [332, 201, 351, 219], "silhouette": [306, 252, 320, 275]}
-    }
-  },
-  "p20.png": {
-    "color": {
-      "id": 13, "short": "Color", "label": "Color analysis",
-      "cue": "Watch the <em>sleeves and hills.</em>",
-      "title": "Red against <em>green.</em>",
-      "watch": "The red sleeves form a broad band across the green terraces. A smaller flash of red sits above the forehead.",
-      "takeaway": "The color contrast separates the sitter from the hillside. The repeated red draws the eye from the sleeves back to the face.",
-      "exercise": "Photograph someone wearing a bright color. Move until a different color fills the background and compare the outline.",
-      "numbers": "Median sRGB values describe the selected areas. The animation restores the surrounding colors for context.",
-      "regions": {"sleeve": [275, 376, 321, 424], "terraces": [668, 369, 725, 413], "other sleeve": [510, 332, 554, 370], "headband flowers": [394, 140, 414, 157]}
-    },
-    "detailStudy": {
-      "id": 15, "short": "Focus", "label": "Focus and depth of field",
-      "cue": "Compare <em>two patterns.</em>",
-      "title": "Where detail <em>holds.</em>",
-      "watch": "Tiny diamonds stay crisp on the headband. Across the hillside, the edges of the terraces look softer.",
-      "takeaway": "Fine detail draws attention to the face. The softer bands still tell us where the sitter is.",
-      "exercise": "Place patterned fabric close to your phone with a garden behind it. Tap the fabric to focus, then tap the garden. Compare both shots.",
-      "numbers": "Both circles enlarge equal spans of the original. Texture and distance also affect visible detail. The aperture and exact depth of field are unknown.",
-      "regions": {"headband": [346, 125, 466, 245], "hillside": [672, 327, 792, 447]}
+      "cue": "Follow the light <em>down.</em>",
+      "title": "A stage <em>of sunlight.</em>",
+      "watch": "Light falls through the opening onto the pavilion. Its gold roof stands out against the cave wall in shadow.",
+      "takeaway": "The bright patch on the floor draws the eye to a small building that could easily disappear in all that rock.",
+      "exercise": "Find a patch of window light. Place a small object in it and move sideways until the background falls into shadow.",
+      "numbers": "The lines follow the visible shaft toward the lit floor. Median relative luminance ranges from 0 for black to 1 for white. The guides suggest direction only.",
+      "regions": {"lit floor": [617, 432, 711, 465], "shaded wall": [377, 328, 434, 372]},
+      "rays": [[[348, 39], [523, 441]], [[507, 65], [746, 424]]]
     }
   },
   "l37.png": {
+    "color": {
+      "id": 13, "short": "Color", "label": "Color analysis",
+      "cue": "Follow the orange <em>into the water.</em>",
+      "title": "One color, <em>two rhythms.</em>",
+      "watch": "Orange runs in a smooth band above the hills. Below them it breaks into short streaks between dark strips of land.",
+      "takeaway": "The repeated color connects sky and water. The change in shape tells them apart.",
+      "exercise": "Frame the evening sky with a puddle below it. Lower your phone until a strip of reflected color appears.",
+      "numbers": "The reveal restores original color first along the horizon, then in the reflection. Values are median sRGB samples.",
+      "regions": {"sky": [330, 185, 450, 211], "reflection": [350, 295, 390, 308], "upper sky": [300, 4, 400, 35]}
+    }
+  },
+  "a2.png": {
     "grade": {
       "id": 14, "short": "Grading", "label": "Editing and grading · Simulation",
-      "cue": "Watch the <em>horizon.</em>",
-      "title": "Turn down <em>the color.</em>",
-      "watch": "As saturation falls, the orange strip of sky fades into the lavender above it. The dark shoreline still cuts across the water.",
-      "takeaway": "With less color to separate sky and water, the dark shapes in the water carry more of the picture.",
-      "exercise": "Open a sunset in your phone editor. Lower saturation without changing exposure. Compare the sky and the reflections.",
-      "numbers": "This simulation changes only display saturation. The original editing history is unknown.",
-      "saturation": 20
+      "cue": "Watch the blue <em>on the steps.</em>",
+      "title": "When blue <em>takes over.</em>",
+      "watch": "Push saturation up and the shaded steps turn electric blue. The door at the top has to compete with every step.",
+      "takeaway": "Pull it back when the color distracts from the subject. Here the turquoise door still stands out, and the worn stone is easier to see.",
+      "exercise": "Open a colorful street photo. Raise saturation until the background competes with your subject, then ease it back.",
+      "numbers": "The simulation changes only display saturation. The two settings illustrate a choice for this scene. They are not editing targets.",
+      "regions": {"steps": [436, 405, 593, 472], "door": [518, 114, 556, 206]},
+      "saturation": [240, 65]
+    }
+  },
+  "p20.png": {
+    "detailStudy": {
+      "id": 15, "short": "Focus", "label": "Depth of field · Simulation",
+      "cue": "Keep an eye on <em>the terraces.</em>",
+      "title": "A face or <em>a place?</em>",
+      "watch": "The sitter stays sharp as the terrace walls soften. The lines behind the shoulders begin to disappear.",
+      "takeaway": "A shallow depth of field can isolate a face. Keep more of the scene sharp when the hillside is part of the story.",
+      "exercise": "Photograph someone in front of a busy background. Compare the regular camera with Portrait mode from the same spot.",
+      "numbers": "This simulation blurs a hand-marked background behind the sitter. The original photograph supplies both views. No aperture or focus distance is inferred.",
+      "regions": {"face": [366, 207, 438, 282], "terraces": [672, 327, 792, 447]},
+      "blur": 12,
+      "background": [[0,0],[960,0],[960,543],[552,530],[555,482],[548,443],[568,433],[588,414],[601,388],[590,345],[559,320],[485,292],[443,274],[461,214],[485,165],[505,108],[475,122],[462,146],[456,116],[448,113],[450,142],[430,132],[387,132],[407,115],[379,118],[373,44],[357,62],[355,104],[324,107],[338,143],[326,166],[346,249],[288,287],[262,316],[231,386],[241,455],[225,482],[165,480],[180,425],[0,406]]
     }
   }
 }
