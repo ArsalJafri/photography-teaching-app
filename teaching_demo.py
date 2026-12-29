@@ -25,6 +25,7 @@ def samples(image, regions):
 
 def studies():
     gallery = {r["name"]: r for r in json.loads((GALLERY / "measurements.json").read_text())}
+    credits = {item["id"]: item for item in json.loads((ROOT / "commons.json").read_text())}
     rows = []
     for source in ("composition.json", "studies.json"):
         for name, lessons in json.loads((ROOT / source).read_text()).items():
@@ -44,10 +45,30 @@ def studies():
                                    foreground=lessons["foreground"], trace=photo["trace"])
                     elif "regions" in lesson:
                         row[mode] = dict(areas=list(samples(image, lesson["regions"])))
-                    if mode == "detailStudy":
-                        row["comparison"] = "soft-background.png"
+                    if mode in ("color", "detailStudy"):
+                        row["comparison"] = "olive.png" if mode == "color" else "soft-background.png"
+                        source_info = credits[Path(name).stem]
+                        row["credit"] = {k: source_info[k] for k in ("artist", "title", "license", "source")}
                     rows.append(row)
     return sorted(rows, key=lambda row: row["study"]["id"])
+
+
+def recolor_fabric(image, lesson):
+    mask = Image.new("L", image.size)
+    ImageDraw.Draw(mask).polygon([tuple(p) for p in lesson["fabric"]], fill=255)
+    rgb = LINEAR[np.asarray(image)]
+    weights = np.array([.2126, .7152, .0722])
+    luminance = rgb @ weights
+    # Transfer the sampled hillside hue at each pixel’s original luminance.
+    target = list(samples(image, lesson["regions"]))[1]["rgb"]
+    olive = LINEAR[target]
+    tint = olive / (olive @ weights) - 1
+    # Taper saturation near white to avoid clipping highlights.
+    amount = np.minimum(luminance, (1 - luminance) / tint.max())
+    tinted = luminance[..., None] + amount[..., None] * tint
+    encoded = np.interp(tinted, LINEAR, np.arange(256))
+    return Image.composite(Image.fromarray(np.rint(encoded).astype(np.uint8)),
+                           image, mask.filter(ImageFilter.GaussianBlur(2)))
 
 
 def soften_background(image, lesson):
@@ -70,7 +91,8 @@ def build(out):
     for row in rows:
         if "comparison" in row:
             with Image.open(GALLERY / row["image"]) as image:
-                soften_background(image, row["study"]).save(out / row["comparison"])
+                transform = recolor_fabric if row["mode"] == "color" else soften_background
+                transform(image, row["study"]).save(out / row["comparison"])
     data = json.dumps(rows, ensure_ascii=False, indent=2)
     (out / "measurements.json").write_text(data)
     (out / "index.html").write_text(template.replace("/*DATA*/[]", data.replace("<", r"\u003c")))

@@ -7,7 +7,7 @@
       "watch": "The tracks bend tightly around the skier. Below them, a whole stretch of snow has almost no marks.",
       "takeaway": "That empty foreground gives the skier a sense of scale. Cover it with your hand and the figure feels less alone.",
       "exercise": "Frame a friend at the far end of a court. Tilt down to include more empty floor and compare the two pictures.",
-      "numbers": "The circle marks the skier. Both guides mark the same quiet stretch below the tracks.",
+      "numbers": "The circle marks the skier. The gray patch and pen strokes mark the quiet stretch below the tracks. Outline shows the same area.",
       "regions": {"skier": [499, 912, 550, 1036], "snow": [43, 1110, 917, 1400]}
     }
   },
@@ -24,18 +24,6 @@
       "rays": [[[348, 39], [523, 441]], [[507, 65], [746, 424]]]
     }
   },
-  "l37.png": {
-    "color": {
-      "id": 13, "short": "Color", "label": "Color analysis",
-      "cue": "Follow the orange <em>into the water.</em>",
-      "title": "One color, <em>two rhythms.</em>",
-      "watch": "Orange runs in a smooth band above the hills. Below them it breaks into short streaks between dark strips of land.",
-      "takeaway": "The repeated color connects sky and water. The change in shape tells them apart.",
-      "exercise": "Frame the evening sky with a puddle below it. Lower your phone until a strip of reflected color appears.",
-      "numbers": "The reveal restores original color first along the horizon, then in the reflection. Values are median sRGB samples.",
-      "regions": {"sky": [330, 185, 450, 211], "reflection": [350, 295, 390, 308], "upper sky": [300, 4, 400, 35]}
-    }
-  },
   "a2.png": {
     "grade": {
       "id": 14, "short": "Grading", "label": "Editing and grading · Simulation",
@@ -50,6 +38,17 @@
     }
   },
   "p20.png": {
+    "color": {
+      "id": 13, "short": "Color", "label": "Color contrast · Simulation",
+      "cue": "Watch the sleeve <em>against the hill.</em>",
+      "title": "Separate with <em>color.</em>",
+      "watch": "In olive, the sleeve blends into the terraces. When the red returns, the curve of the elbow stands out against the green.",
+      "takeaway": "A contrasting background can make a person stand out while keeping the landscape sharp.",
+      "exercise": "Photograph someone wearing red against a brick wall, then against foliage. Keep the framing the same and compare the outline of their shoulders.",
+      "numbers": "The olive version recolors the red fabric in a hand-marked area while preserving light and shade. Red is the original. Both views have the same background and focus. Samples show original median sRGB values.",
+      "regions": {"sleeve": [275, 376, 321, 424], "terraces": [705, 440, 735, 454]},
+      "fabric": [[225, 380], [267, 300], [330, 252], [350, 256], [377, 356], [430, 307], [446, 286], [449, 275], [503, 295], [566, 325], [601, 365], [589, 417], [556, 443], [550, 408], [519, 404], [520, 382], [482, 359], [442, 373], [376, 357], [380, 400], [443, 413], [441, 459], [407, 472], [379, 489], [407, 471], [439, 459], [479, 564], [411, 582], [379, 581], [373, 491], [324, 481], [281, 465], [281, 577], [203, 583], [211, 561], [246, 550], [231, 527], [221, 477], [240, 439], [238, 405]]
+    },
     "detailStudy": {
       "id": 15, "short": "Focus", "label": "Depth of field · Simulation",
       "cue": "Keep an eye on <em>the terraces.</em>",

@@ -46,11 +46,11 @@ def test_reviewed_sources_and_relationships():
     assert floor["luminance"] > wall["luminance"]
     left, right = rows[6]["study"]["rays"]
     assert left[-1][0] < floor["rect"][0] < floor["rect"][2] < right[-1][0]
-    sky, reflection, upper = rows[7]["color"]["areas"]
-    assert upper["rect"][3] < sky["rect"][1] < reflection["rect"][1]
-    for region in (sky, reflection):
-        red, green, blue = region["rgb"]
-        assert red > green > blue
+    assert rows[7]["image"] == rows[9]["image"]
+    assert rows[7]["credit"]["artist"] == "CEphoto, Uwe Aranas"
+    sleeve, hillside = rows[7]["color"]["areas"]
+    assert sleeve["rgb"][0] > sleeve["rgb"][1]
+    assert hillside["rgb"][1] > hillside["rgb"][0]
     high, low = rows[8]["study"]["saturation"]
     assert high > 100 > low > 0
 
@@ -67,7 +67,7 @@ def test_standalone_edition_preserves_reviewed_inputs(tmp_path):
         "l44.png": "ef85749537bb3242", "a27.png": "ab93275ba288128b",
         "a30.png": "77771136849640f4", "doorway-crop.png": "d567817a1965d75c",
         "l7.png": "795b6ca22a987586", "l29.png": "bc4ef3e89e9c234e",
-        "p20.png": "d3d2f04e5595c7a7", "l37.png": "a1dba521d6e5f6ee",
+        "p20.png": "d3d2f04e5595c7a7",
         "a2.png": "48541f085a20339f", "l0.png": "9ea83d68e5597c7c",
     }
     portrait = rows[9]
@@ -76,5 +76,12 @@ def test_standalone_edition_preserves_reviewed_inputs(tmp_path):
         assert before.size == after.size
         assert before.crop(face["rect"]).tobytes() == after.crop(face["rect"]).tobytes()
         assert before.crop(hills["rect"]).tobytes() != after.crop(hills["rect"]).tobytes()
+    with Image.open(out / portrait["image"]) as before, Image.open(out / rows[7]["comparison"]) as olive:
+        for area in (face, hills):
+            assert before.crop(area["rect"]).tobytes() == olive.crop(area["rect"]).tobytes()
+        original, _ = samples(before, rows[7]["study"]["regions"])
+        recolored, _ = samples(olive, rows[7]["study"]["regions"])
+        assert recolored["rgb"][1] > recolored["rgb"][0]
+        assert recolored["luminance"] == pytest.approx(original["luminance"], abs=.002)
     with pytest.raises(FileExistsError):
         build(out)
