@@ -1,0 +1,47 @@
+{
+  "lesson-subjects-02": {
+    "doorway-crop.png": {
+      "dino:2": ["Unclear", "Only foliage enters the bottom-left corner. The trunk and crown are outside the frame."],
+      "study:2": ["Too broad", "The box covers the wall, opening, walker and garden. It gives no useful building outline."]
+    },
+    "l7.png": {"study:1": ["Marked", "The outline follows the viaduct from the first visible arch to the hillside."]}
+  },
+  "independent-subjects-01": {
+    "r18.jpg": {"extended:4": ["Visible", "The tree fills the left bank and hides the end of the railway bridge."]},
+    "l3.jpg": {"extended:1": ["Wrong location", "The box follows the white roadside fence. The stone arch is farther left and lower."]},
+    "t20.jpg": {"extended:4": ["Visible", "The outline isolates the square tower above the arched doorway."]},
+    "a3.jpg": {
+      "dino:3": ["Mixed label", "The canopy and columns belong to the building at right. The extra word “hut” has little support."],
+      "extended:3": ["Wrong label", "The box encloses the café frontage and a parked car. No bridge is visible."]
+    }
+  },
+  "subject-stability-01": {
+    "t18.jpg": {"extended:1": ["Marked", "The red lattice spans both banks. The darker arc below it is the reflection."]},
+    "t4.jpg": {"dino:2": ["Wrong label", "The horizontal deck crosses the river behind the wreck. Its piers stand in the water."]},
+    "t1.jpg": {
+      "dino:2": ["Marked", "The blue shirt is visible just below the launch roof."],
+      "dino:3": ["Marked", "The white canopy rises above the lock gate on the left bank."],
+      "extended:2": ["Marked", "The umbrella sits between the wooden post and the metal gate."],
+      "extended:3": ["Marked", "The cabin hides the lower half of the passenger in blue."]
+    },
+    "k16.jpg": {"extended:2": ["Marked", "The red arches stand above a thin deck. A boat overlaps the left end."]},
+    "a4.jpg": {"dino:15": ["Repeat", "Both boxes describe the same bicycle behind the railing."]},
+    "b31.jpg": {
+      "dino:3": ["Visible", "A distant figure in light clothing stands near the far right edge."],
+      "dino:4": ["Visible", "A second dark figure stands farther left along the shore."],
+      "extended:3": ["Visible", "A light top separates the tiny figure from the dark slope."],
+      "extended:4": ["Visible", "The dark upright figure is just left of the lighter figure near the right edge."]
+    },
+    "m28.jpg": {
+      "dino:9": ["Repeat", "The walker in navy is already counted beside the left rail."],
+      "dino:13": ["Repeat", "The light jacket on the left belongs to the same walker."],
+      "dino:27": ["Repeat", "This tighter box still covers the same gray jacket."],
+      "extended:9": ["Repeat", "The navy coat and bare calves belong to the walker already counted."],
+      "extended:31": ["Visible", "A person leans over the railing behind the two walkers."]
+    },
+    "m0.jpg": {
+      "dino:2": ["Partial", "Only a sleeve, hand and leg appear beside the red kiosk."],
+      "extended:3": ["Too broad", "The box includes both glazed faces of the kiosk. A single door is narrower."]
+    }
+  }
+}
