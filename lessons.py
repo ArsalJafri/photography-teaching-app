@@ -67,6 +67,12 @@ def shifted_medians(plane, rect):
             for i, j in product((-1, 0, 1), repeat=2)]
 
 
+def color_planes(rgb):
+    """Signed red and green leads used for both selection and replay."""
+    red, green, blue = np.moveaxis(rgb.astype(np.int16), 2, 0)
+    return red-2*np.maximum(green, blue), green-np.maximum(red, blue)
+
+
 def analyze(image, y):
     rgb = np.asarray(image)
     result = {key: dict(status="withheld", reason="no_stable_pair") for key in ("color", "tone")}
@@ -84,9 +90,7 @@ def analyze(image, y):
             result["tone"] = dict(status="candidate", areas=[a, b],
                                   difference=values["difference"], minimum_shifted_difference=margin)
 
-    red, green, blue = np.moveaxis(rgb.astype(np.int16), 2, 0)
-    # Trial rule for a saturated red accent against a greener detail.
-    planes = [red-2*np.maximum(green, blue), green-np.maximum(red, blue)]
+    planes = color_planes(rgb)
     strengths = [np.quantile(neighborhoods(plane, layout), .25, axis=(2, 3)) for plane in planes]
     pair = nearby_pair(*strengths, lambda a, b: np.maximum(a, 0)*np.maximum(b, 0),
                        offsets=(-4, -3, -2, 0, 2, 3, 4))

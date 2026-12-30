@@ -105,3 +105,30 @@ def test_repeated_red_must_cross_the_centered_crop_boundary():
     assert crossing_accent(image, demo) == {}
     image.paste("red", (32, 35, 40, 40))
     assert crossing_accent(image, demo)["crossing"] == [38, 35, 42, 40]
+
+
+def test_color_replay_reports_a_moved_patch_separately_from_transfer():
+    from lesson_stability import color_replay
+
+    pixels = np.full((180, 300, 3), [20, 110, 30], dtype=np.uint8)
+    pixels[70:80, 180:190] = [190, 30, 25]
+    first = examine(pixels)["color"]
+    pixels[70:80, 150:160] = [0, 255, 0]
+    replay = color_replay(first, (300, 180), Image.fromarray(pixels))
+    assert replay["transferred"] and not replay["both_overlap"]
+    assert replay["overlap"] == {"red": True, "green": False}
+    assert replay["same_cells"]["score"] < replay["selected"]["score"]
+    assert replay["selected"]["minimum_shifted"] == replay["proposal"]["minimum_shifted_color_scores"]
+
+
+def test_color_replay_withholds_missing_pair():
+    from lesson_stability import color_replay
+
+    pixels = np.full((180, 300, 3), [20, 110, 30], dtype=np.uint8)
+    pixels[68:106, 180:220] = [190, 30, 25]
+    first = examine(pixels)["color"]
+    replay = color_replay(first, (300, 180), Image.new("RGB", (150, 90), "gray"))
+    assert not replay["transferred"] and not replay["both_overlap"]
+    assert replay["same_cells"]["score"] == 0
+    assert replay["proposal"]["status"] == "withheld"
+    assert "selected" not in replay
