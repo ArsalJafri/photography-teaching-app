@@ -1,8 +1,8 @@
 """Render curated, unordered subject readings with the existing lesson player."""
+import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
-import sys
 
 from PIL import Image
 
@@ -49,7 +49,21 @@ def prepare(scene, record, source):
                               source=scene["batch"], sha256=sha256(source.read_bytes()).hexdigest()))
 
 
-def build(out):
+def connect_panorama(row, edition):
+    """Reuse the reviewed foreground and thirds only on the identical full frame."""
+    lessons = json.loads((edition / "measurements.json").read_text())
+    lesson = next(item for item in lessons if item["name"] == row["name"])
+    digest = sha256((edition / lesson["image"]).read_bytes()).hexdigest()
+    if digest != row["evidence"]["sha256"] or lesson["dimensions"] != row["dimensions"]:
+        raise ValueError("Panorama does not match the reviewed frame")
+    if not lesson["reviewed"]:
+        raise ValueError("Panorama lessons require review")
+    row["readings"][0]["tab"] = row["study"]["short"]
+    for key in ("foreground", "trace", "study", "mode", "framing", "crop", "color"):
+        row[key] = lesson[key]
+
+
+def build(out, *, panorama=False):
     scenes = json.loads((ROOT / "subject_readings.json").read_text())
     inputs = {}
     rows = []
@@ -66,6 +80,11 @@ def build(out):
             raise ValueError(f"Duplicate photograph {name}")
         inputs[source.name] = source
         rows.append(prepare(scene, record, source))
+    if panorama:
+        landscape = next(row for row in rows if row["name"] == "l44.png")
+        connect_panorama(landscape, RESULTS / "ten-techniques-05")
+        rows.remove(landscape)
+        rows.insert(0, landscape)
     out.mkdir(parents=True, exist_ok=False)
     for name, source in inputs.items():
         (out / name).write_bytes(source.read_bytes())
@@ -76,4 +95,9 @@ def build(out):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--panorama", action="store_true",
+                        help="Open with the connected foreground, thirds and building readings")
+    args = parser.parse_args()
+    build(args.out, panorama=args.panorama)

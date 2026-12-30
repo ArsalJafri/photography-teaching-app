@@ -42,3 +42,31 @@ def test_rower_taps_follow_the_figure_and_its_context():
     assert far["marks"] == ["far rower", "railway bridge"]
     assert "near" in near["lines"] and "far" not in near["lines"]
     assert "far" in far["lines"] and "near" not in far["lines"]
+
+
+@pytest.mark.skipif(not (RESULTS / "ten-techniques-05" / "measurements.json").exists()
+                    or not (RESULTS / "subject-stability-01" / "scores.json").exists(),
+                    reason="Local review photographs and technique edition required")
+def test_connected_panorama_preserves_both_studies(tmp_path):
+    out = tmp_path / "connected"
+    build(out, panorama=True)
+    rows = json.loads((out / "measurements.json").read_text())
+    assert len(rows) == len({row["image"] for row in rows}) == 8
+    photo = rows[0]
+    assert photo["name"] == "l44.png"
+    assert [r["tab"] for r in photo["readings"]] == ["Repetition", "Barns", "House"]
+    assert photo["readings"][0]["trace"]["kind"] == "subjects"
+    assert photo["evidence"]["matched"] == []
+    original = json.loads((RESULTS / "ten-techniques-05" / "measurements.json").read_text())[0]
+    for key in ("foreground", "trace", "study", "mode", "framing", "crop", "color"):
+        assert photo[key] == original[key]
+
+
+def test_connected_panorama_rejects_different_pixels(tmp_path):
+    from subject_readings import connect_panorama
+
+    photo = dict(name="same.png", image="same.png", dimensions=[960, 243], reviewed=True)
+    (tmp_path / "measurements.json").write_text(json.dumps([photo]))
+    (tmp_path / "same.png").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="reviewed frame"):
+        connect_panorama(dict(photo, evidence={"sha256": "0" * 64}), tmp_path)
