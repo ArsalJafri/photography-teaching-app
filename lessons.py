@@ -7,7 +7,6 @@ from itertools import product
 import numpy as np
 
 from photo_probe import InvalidImage, composition, patch, render, tone
-from subject_inputs import photos
 from traces import detect
 
 
@@ -145,7 +144,19 @@ def crossing_accent(image, demo):
     return dict(crossing=[old_edge-2, y0, old_edge+2, y1], added_width=abs(old_edge-new_edge))
 
 
+def comparisons(image, y):
+    result = analyze(image, y)
+    result["trace"] = detect(image)
+    framing = framing_demo(image.size, result["color"])
+    if framing["status"] == "candidate":
+        framing.update(crossing_accent(image, framing))
+    result["framing"] = framing
+    return result
+
+
 def main():
+    from subject_inputs import photos
+
     parser = argparse.ArgumentParser()
     parser.add_argument("images", nargs="*", type=Path, help="Local SDR photo paths")
     parser.add_argument("--out", default=Path("results/lessons"), type=Path)
@@ -167,11 +178,7 @@ def main():
         except (InvalidImage, OSError, ValueError) as error:
             row["error"] = str(error)
         else:
-            row.update(analyze(image, y))
-            row["trace"] = detect(image)
-            row["framing"] = framing_demo(image.size, row["color"])
-            if row["framing"]["status"] == "candidate":
-                row["framing"].update(crossing_accent(image, row["framing"]))
+            row.update(comparisons(image, y))
             row["image"] = f"photo-{i+1}.png"
             image.save(args.out / row["image"])
         rows.append(row)

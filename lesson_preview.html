@@ -257,6 +257,8 @@ body:has(dialog[open]),body.expanded{overflow:hidden}
  .subjectStudy nav:has(:nth-child(5)) button{padding-inline:4px}
 }
 </style>
+<body>
+<!--UPLOAD-->
 <main>
 <header>
 <div class="brand"><span class="iris"></span>Photo Study</div>
@@ -314,6 +316,7 @@ function lessonOrder(row){
   return row.trace.kind==='leading'?1:0
 }
 const edition=!!rows[0]?.study
+const live=!!get('welcome')
 if(!edition)rows.sort((a,b)=>lessonOrder(a)-lessonOrder(b))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let index=edition?0:Math.max(0,rows.findIndex(row=>available(row,'trace')))
@@ -604,14 +607,14 @@ function render(){
   get('grid').hidden=!framing||original||(thirds&&t===0)
   get('grid').setAttribute('aria-pressed',gridVisible)
   get('grid').textContent=gridVisible?'Hide grid':'Show grid'
-  if(edition && !playing)playIcon()
+  if((edition||live) && !playing)playIcon()
 
 }
 function pause(){
   cancelAnimationFrame(frame)
   playing=false
   reveal(true)
-  if(edition)playIcon()
+  if(edition||live)playIcon()
   else{
     get('play').textContent='▶'
     get('play').setAttribute('aria-label','Play comparison')
@@ -762,11 +765,30 @@ function lesson(key){
     document.querySelector(selector).hidden=!mode
   }
   reveal(true)
+  if(live){
+    const [w,h]=row.dimensions
+    const [l,t,r,b]=crop?row.framing.crops[0]:[0,0,w,h]
+    stage.style.setProperty('--ratio',(r-l)/(b-t))
+    stage.classList.toggle('vertical',b-t>r-l)
+    stage.classList.toggle('panorama',(r-l)/(b-t)>3)
+    stage.classList.toggle('wide',(r-l)/(b-t)>2)
+    get('practice').open=false
+    document.querySelector('nav').hidden=!mode
+    get('trace').textContent=({layer:'Foreground',symmetry:'Symmetry',arch:'Framing',leading:'Lines'})[row.trace.kind]||'Composition'
+    image.alt='Your photograph'
+    if(!mode){
+      viewport.hidden=false
+      for(const id of ['guide','focus','ink'])get(id).hidden=true
+      image.classList.remove('outline')
+      image.style.cssText='width:100%;height:100%;object-fit:contain'
+      viewport.style.cssText='width:100%;height:100%'
+    }
+  }
   if(!mode){
     get('label').textContent='Photo study'
     get('title').textContent='No comparison available'
     get('watch').textContent=row.error||'The measured areas did not support a stable comparison.'
-    get('takeaway').textContent=''
+    get('takeaway').textContent=live?'Try a photo with a clear change in light or a distinct edge. For a screenshot, adjust the frame to exclude the surrounding interface.':''
     return
   }
   const demo=tracingMode(row,key,framing)
@@ -775,7 +797,7 @@ function lesson(key){
   get('muted').hidden=framing||key==='trace'
   get('muted').textContent=color?'Muted':'Low contrast'
   get('cue').innerHTML=key==='trace'?'Follow <em>the line.</em>':color?'Where does <em>color return?</em>':'Watch <em>the light.</em>'
-  stage.classList.toggle('wide',w/h>2)
+  if(!live)stage.classList.toggle('wide',w/h>2)
   if(edition){
     if(framing)get('guide').dataset.target=demo.anchor[0]<w/2?'left':'right'
     get('from').textContent=crop?'Centered':'Photo'
@@ -819,7 +841,11 @@ function presentAutomatic(row,key,demo,w,h,framing,crop,color){
     takeaway=arch?'The curved edge gives the view beyond it a second border. Hide the line and notice how the space inside still reads as a picture of its own.':'The band below the line has stronger color and less fine detail. That contrast can make the lower band feel closer and give the view beyond it more depth.'
     exercise=arch?'Stand back from a doorway. Move sideways until the opening surrounds one detail outside. Take a second shot from the threshold and compare what holds your attention.':'Lower your phone until nearby grass or leaves cross the bottom of the view. Focus beyond them. Then raise the phone and see what happens to the sense of distance.'
     numbers=arch?'The fitted arc follows an inner rim with radius '+Math.round(demo.radius)+' pixels. '+Math.round(demo.support*100)+'% of sampled angles along it show a supporting edge.':'The line follows a change in local color spread. Fine horizontal changes below it average '+Math.round(demo.detail_ratio*100)+'% of those above. Depth is an interpretation.'
-    if(arch && demo.path[0][1]===h-1){
+    if(live&&arch){
+      watch='Follow the curved edge. The fitted circle spans about '+Math.round(200*demo.radius/w)+'% of the photo’s width.'
+      takeaway='A curve can act as a second frame. Switch to Original and look for a detail the curve surrounds.'
+      numbers='The estimated radius is '+Math.round(demo.radius)+' pixels. '+Math.round(demo.support*100)+'% of sampled angles have edge support. The shape is an estimate.'
+    }else if(arch && demo.path[0][1]===h-1){
       watch='Start at the left step. Follow its edge up and around the opening, then down the other side. Where does your eye settle inside the curve?'
       takeaway='The steps draw your eye in. The round opening gives the view beyond a second border, about '+Math.round(200*demo.radius/w)+'% as wide as the photo. Try Outline, then bring the photo back.'
       numbers+=' The lower segments follow brightness changes on both sides of the opening, across the landing and down the outer edges of the steps.'
@@ -830,6 +856,10 @@ function presentAutomatic(row,key,demo,w,h,framing,crop,color){
       title='How do the <em>layers connect?</em>'
       watch='Follow the bright curve above the repeating dark gaps. Now compare its bend with the lower band and the skyline. Which line leads your eye into the picture?'
       takeaway='The lower band fills about '+lowerShare+'% of the photo. It gives your eye a starting point. The curve between that band and the skyline can draw your gaze farther into the scene.'
+      if(live){
+        watch='Follow the bright curve above the repeating dark gaps. Compare its bend with the lines above and below it.'
+        takeaway='The lower band fills about '+lowerShare+'% of this frame. The layers can suggest depth even on a flat surface.'
+      }
       exercise='Find a curving path with a skyline behind it. Lower your phone until a strip of ground appears below the bend. Take a second shot without the strip and compare where your eye starts.'
       numbers+=' The bright curve spans '+Math.round(100*(span.at(-1)[0]-span[0][0])/w)+'% of the width. The sample below it crosses between light and dark '+brightness_changes+' times. The upper line follows the first strong drop in brightness across 80 columns.'
     }
@@ -843,9 +873,9 @@ function presentAutomatic(row,key,demo,w,h,framing,crop,color){
     const relation=offset===0?'on that line':(offset>0?'to its right':'to its left')
     get('guide').dataset.target=side
     get('cue').innerHTML='Find <em>the red detail.</em>'
-    title='Why place red <em>off center?</em>'
+    title='Where does <em>red sit?</em>'
     watch='The brighter line marks the '+side+' third of the original photo. Tap Focus to see the red detail '+relation+'.'
-    takeaway='The grid is a guide. Placing the red detail off center leaves more room on the '+(u<.5?'right':'left')+'. Hide the grid and see where your eye travels next.'
+    takeaway='Hide the grid, then try reframing. Compare how much space surrounds the red detail when it sits in the center and when it sits on a third.'
     exercise='Turn on your camera grid. Take one shot with a colorful detail near a vertical line and another with it centered. What else draws your eye in each shot?'
     numbers='The red sample is '+(100*u).toFixed(1)+'% across the original '+w+'-pixel frame. The '+side+' third is at '+(100*third).toFixed(1)+'%. The horizontal gap is '+Math.abs(offset).toFixed(1)+' pixels.'
     get('from').textContent='Photo'
@@ -883,20 +913,45 @@ function presentAutomatic(row,key,demo,w,h,framing,crop,color){
       exercise='Photograph a person against a bright window. Lower contrast in your phone editor. Look for the moment clothing detail fades while the silhouette stays clear.'
       numbers='Median relative luminance on a 0–1 scale is '+a.luminance.toFixed(4)+' and '+b.luminance.toFixed(4)+' in the original patches. The slider simulates display contrast.'
     }
+    if(live){
+      const location=area=>{
+        const [l,t,r,b]=area.rect
+        const u=(l+r)/(2*w),v=(t+b)/(2*h)
+        const horizontal=u<1/3?'left':u<2/3?'center':'right'
+        if(v<1/3)return 'upper '+horizontal
+        if(v>2/3)return 'lower '+horizontal
+        return horizontal==='center'?'center':horizontal+' side'
+      }
+      const first=location(a), second=location(b)
+      const direction=first===second?'Both samples sit in the '+first+'.':
+        'Look for the '+(color?'red':'brighter')+' patch in the '+first+' and the '+(color?'greener':'darker')+' one in the '+second+'.'
+      if(color){
+        watch=direction+' The color returns around these two areas first.'
+        takeaway='Slide back to gray. If the red detail still stands out, brightness or shape may help separate it from its surroundings.'
+      }else{
+        title='What holds up <em>in low contrast?</em>'
+        watch=direction+' Use Focus areas to isolate them, then slide back to low contrast.'
+      }
+    }
     numbers+=' Sample bounds in pixels from the top left (left, top, right, bottom) are '+[a,b].map(area=>'('+area.rect.join(', ')+')').join(' and ')+'. Focus areas shows the surrounding photo for context.'
     get('from').textContent='Photo'
     get('to').textContent=color?'Full color':'Original contrast'
   }
   const techniques={arch:'Frame within a frame',layer:'Foreground',leading:'Leading lines',symmetry:'Symmetry'}
   get('label').textContent=key==='trace'?'Composition · '+techniques[demo.kind]:crop?'Rule of thirds · Simulated crops':framing?'Composition · Rule of thirds':color?'Color · Separation':'Light · Contrast'
+  get('exercise').textContent=exercise
+  if(live){
+    const frame=row.frame?' · Frame ['+row.frame.join(', ')+'] within '+row.source_size.join(' × '):''
+    numbers+='\n\n'+row.format+' · '+w+' × '+h+' px'+frame+'\n'+row.rendering.join(' · ')
+  }
   get('title').innerHTML=title
   get('watch').textContent=watch
   get('takeaway').textContent=takeaway
-  get('exercise').textContent=exercise
   get('numbers').textContent=numbers
 }
 
 function centerThumbnail(){
+  if(live)return
   const strip=get('strip'),item=strip.children[index]
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
 }
@@ -1018,7 +1073,7 @@ function playIcon(){
 
 function setupEdition(){
   document.body.classList.add('edition')
-  if(rows[0].readings){
+  if(rows[0]?.readings){
     document.body.classList.add('subjectStudy')
     document.title='Photo Study · Subjects'
     document.querySelector('nav').setAttribute('aria-label','Explore the photo')
@@ -1032,7 +1087,7 @@ function setupEdition(){
       if(choice!==readingIndex&&(choice||readingIndex!==null))chooseReading(choice)
     }
   }
-  document.querySelector('.iris').innerHTML=icon('M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 1 1 0-21M2.2 8.3h12M10.3 1.7l6 10.3M20.1 5.3l-6 10.4M21.8 15.7h-12M13.7 22.3L7.7 12M3.9 18.7l6-10.4')
+  for(const iris of document.querySelectorAll('.iris'))iris.innerHTML=icon('M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 1 1 0-21M2.2 8.3h12M10.3 1.7l6 10.3M20.1 5.3l-6 10.4M21.8 15.7h-12M13.7 22.3L7.7 12M3.9 18.7l6-10.4')
   get('prev').innerHTML=icon('M20 12H4m7-7-7 7 7 7')
   get('next').innerHTML=icon('M4 12h16m-7-7 7 7-7 7')
   get('prev').setAttribute('aria-label','Previous study')
@@ -1088,12 +1143,13 @@ function setupEdition(){
   setExpanded(false)
   expand.onclick=()=>setExpanded(!document.body.classList.contains('expanded'))
   document.addEventListener('keydown',event=>{
+    if(live && (get('frameEditor').open||!rows.length))return
     if(catalog.open || event.altKey || event.metaKey || event.ctrlKey)return
     if(event.key==='Escape' && document.body.classList.contains('expanded')){
       setExpanded(false)
       expand.focus()
     }
-    if(event.target===slider)return
+    if(event.target===slider||live)return
     if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
       event.preventDefault()
       select(index+(event.key==='ArrowRight'?1:-1))
@@ -1101,9 +1157,9 @@ function setupEdition(){
   })
 }
 
-if(edition){
-  setupEdition()
-}else for(const key of modes)get(key).onclick=()=>lesson(key)
+if(edition||live)setupEdition()
+if(live)prepareUpload()
+if(!edition)for(const key of modes)get(key).onclick=()=>lesson(key)
 for(const id of ['sequential','together']){
   get(id).onclick=()=>{
     together=id==='together'

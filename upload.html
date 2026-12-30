@@ -1,0 +1,237 @@
+<style>
+body:has(#welcome){background:#101110}
+main:focus{outline:none}
+body:has(#welcome:not([hidden])) main,body:has(#welcome) :is(.filmhead,#strip,#browse,#prev,#next,#count){display:none}
+#welcome{max-width:1400px;margin:auto;padding:0 5vw 36px}
+#welcome .brand{font:28px Georgia;letter-spacing:-1.5px}
+#welcome header{border:0}
+#welcome .local{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:9px}
+.local:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
+#intro{padding:clamp(28px,7vh,95px) 0 5vh;display:grid;grid-template-columns:1fr minmax(300px,35%);gap:6vw;align-items:center}
+#intro h1{font-size:clamp(54px,6.6vw,104px);margin:18px 0 0;line-height:.99}
+#intro p{font-size:17px;max-width:38ch}
+#pick,#applyFrame{border-radius:50px;background:var(--gold);color:#141414;font-size:16px;padding:14px 23px;font-weight:550;display:inline-flex;align-items:center;gap:21px;min-height:50px}
+#pick:hover,#applyFrame:hover{background:#ffe3b8}
+#pick svg{width:20px;stroke:currentColor;fill:none;stroke-width:1.5}
+#pick:disabled{opacity:.55}
+#welcome small a{color:inherit;text-decoration:none}
+#welcome small a:hover{text-decoration:underline}
+#welcome small{display:block;color:var(--muted);margin:12px 0;font-size:13px}
+#notice{max-width:40ch;color:#ffcd99;white-space:normal}
+#notice:empty{display:none}
+#landscape{display:block;width:100%;aspect-ratio:960/243;object-fit:cover;border-radius:5px}
+#examples{margin-top:24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#examples a,.homeLink,#adjust,#sample{color:var(--gold);font-size:14px;text-decoration:none}
+#examples a:hover,.homeLink:hover,#adjust:hover,#sample:hover{text-decoration:underline}
+#examples a{padding:10px 0;display:inline-flex;gap:12px;align-items:center}
+#examples a span{color:var(--muted);font:11px Menlo,monospace;letter-spacing:.1em}
+#examples div{display:flex;gap:28px;flex-wrap:wrap}
+#examples:has(a[hidden] + a[hidden]){display:none}
+#dropHint{position:fixed;inset:12px;z-index:12;display:grid;place-items:center;background:#111e;border:2px dashed var(--gold);border-radius:10px;font:40px Georgia}
+#frameEditor{width:min(94vw,940px);max-height:96dvh;background:#151616;color:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px}
+#frameEditor h2{font:32px Georgia;margin:0 0 6px}
+#frameEditor p{font-size:14px}
+#frameEditor canvas{display:block;max-width:100%;max-height:57dvh;margin:14px auto;touch-action:none;cursor:crosshair}
+#frameEditor footer{display:flex;align-items:center;justify-content:flex-end;gap:18px;flex-wrap:wrap}
+#resetFrame{margin-right:auto}
+#frameEditor::backdrop{background:#080808dc}
+#applyFrame{font-size:14px;padding:10px 16px;min-height:40px}
+#edges{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px auto}
+#edges label{color:var(--muted);font-size:12px}
+#edges input{appearance:auto;background:#101110;border:1px solid var(--line);padding:6px;color:var(--paper);font:14px Menlo,monospace;width:76px;height:34px;margin:4px 0;border-radius:5px;cursor:auto}
+#frameInfo{display:block;color:var(--gold);text-align:center;font-size:13px;margin:10px}
+#frameError{color:#ffc795}
+#liveInfo{color:var(--muted);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:24px 0;border-top:1px solid var(--line);padding-top:14px}
+.expanded #liveInfo{display:none}
+#liveInfo button{padding:8px 0}
+body:has(#welcome) #numbers{white-space:pre-line}
+body:has(#welcome) nav{flex-wrap:wrap}
+body:has(#welcome) header .homeLink{white-space:nowrap}
+@media(max-width:850px){
+ #welcome header{display:flex;height:auto;padding:18px 0}
+ #welcome .brand{font-size:23px}
+ #intro{display:block;padding:4vh 0 22px}
+ #intro h1{font-size:clamp(44px,11vw,76px);margin:16px 0 22px}
+ #intro p{font-size:16px}
+ #landscape{aspect-ratio:2.65;object-position:67% 50%}
+ #examples{gap:12px;margin-top:25px}
+ #examples div{gap:2px;width:100%;flex-direction:column}
+ #examples a{border-bottom:1px solid var(--line);justify-content:space-between;padding:13px 0}
+ body:has(#welcome) nav button{padding-inline:8px}
+ body:has(#welcome) nav{height:auto}
+}
+@media(max-width:420px){
+ #welcome .local{font-size:11px}
+ #welcome .brand{font-size:20px}
+ #welcome header{gap:8px}
+ body:has(#welcome) nav button{font-size:12px;padding-inline:5px}
+ #frameEditor{padding:12px}
+ #frameEditor footer{gap:12px}
+}
+</style>
+<section id="welcome">
+<header><div class="brand"><span class="iris"></span>Photo Study</div><span class="local">On this Mac</span></header>
+<div id="intro">
+<div><div class="eyebrow">A lesson in your own photo</div><h1>See how a photo<br><em>comes together.</em></h1></div>
+<div>
+<p>Watch lines, light and color emerge in your photograph. Then try the technique on your next shot.</p>
+<input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="pick">Choose a photo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V3m-6 6 6-6 6 6M4 14v7h16v-7"/></svg></button>
+<small>Or drop a JPEG, PNG or WebP here<br>Up to 25 MiB and 24 MP · No copy saved</small>
+<div id="notice" role="status"></div>
+</div>
+</div>
+<div <!--subjects-->><img id="landscape" alt="Red buildings between a meadow and mountains" src="/subjects/photo-18.png">
+<small><a href="https://commons.wikimedia.org/wiki/File:At_Lyngen_fjord,_Sp%C3%A5kenes_in_2012_June.jpg" rel="noreferrer" target="_blank">Ximonic (Simo Räsänen)</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noreferrer">CC BY-SA 3.0</a> &nbsp; <button id="sample">Analyze this photo ↗</button></small></div>
+<section id="examples"><div class="eyebrow">Curated studies</div><div>
+<a <!--techniques--> href="/techniques/">Ten techniques <span>01 — 10 ↗</span></a>
+<a <!--subjects--> href="/subjects/">Explore subjects <span>01 — 08 ↗</span></a>
+</div></section>
+</section>
+<div id="dropHint" hidden>Drop one photo</div>
+<dialog id="frameEditor" aria-labelledby="frameTitle">
+<h2 id="frameTitle">Set the photo frame</h2>
+<p>Drag across the photo to exclude borders or screenshot controls. Use the full frame to undo.</p>
+<canvas id="framePhoto" aria-label="Select the photo area by dragging"></canvas>
+<details><summary>Set edges in pixels</summary>
+<div id="edges"><label>Left<input type="number" min="0"></label><label>Top<input type="number" min="0"></label><label>Right<input type="number" min="0"></label><label>Bottom<input type="number" min="0"></label></div></details>
+<output id="frameInfo"></output><div role="status" id="frameError"></div>
+<footer><button id="resetFrame">Full frame</button><button id="cancelFrame">Cancel</button><button id="applyFrame">Analyze frame</button></footer>
+</dialog>
+<script>
+function prepareUpload(){
+  document.title='Photo Study · Learn from your photo'
+  const main=document.querySelector('main'), home=get('welcome'), pick=get('pick')
+  const input=get('fileInput'), note=get('notice'), dialog=get('frameEditor')
+  const canvas=get('framePhoto'), ctx=canvas.getContext('2d')
+  const link=document.createElement('a')
+  link.href='/'
+  link.className='homeLink'
+  link.textContent='New photo +'
+  main.querySelector('header .row').append(link)
+  const info=document.createElement('footer')
+  info.id='liveInfo'
+  info.innerHTML='<span>Automatic study · Experimental interpretations</span><button id="adjust">Adjust photo frame</button>'
+  main.append(info)
+  let file, full, selection, start, busy=false
+  async function study(blob,frame){
+    if(busy)return
+    const message=dialog.open?get('frameError'):note
+    if(!blob||!blob.size||blob.size>25*1024*1024){
+      message.textContent='Choose one photo up to 25 MiB.'
+      return
+    }
+    busy=pick.disabled=get('sample').disabled=get('applyFrame').disabled=true
+    message.textContent='Reading the light, color and edges…'
+    try{
+      const headers={'Content-Type':'application/octet-stream'}
+      if(frame)headers['X-Frame']=JSON.stringify(frame)
+      const response=await fetch('/study',{method:'POST',headers,body:blob})
+      if(!response.ok){
+        message.textContent=await response.text()
+        return
+      }
+      const row=await response.json()
+      file=blob
+      if(!frame)full=row.image
+      message.textContent=''
+      if(dialog.open)dialog.close()
+      home.hidden=true
+      rows[0]=row
+      document.title='Your photo · Photo Study'
+      window.scrollTo(0,0)
+      select(0)
+      main.tabIndex=-1
+      main.focus({preventScroll:true})
+    }catch{
+      message.textContent='Could not load the study. Check that Photo Study is running on this Mac.'
+    }finally{
+      busy=pick.disabled=get('sample').disabled=get('applyFrame').disabled=false
+    }
+  }
+  pick.onclick=()=>input.click()
+  input.onchange=()=>{if(input.files.length)study(input.files[0]);input.value=''}
+  get('sample').onclick=async()=>{
+    const response=await fetch('/subjects/photo-18.png')
+    if(response.ok)study(await response.blob())
+    else note.textContent='The local example is unavailable.'
+  }
+  window.addEventListener('dragover',e=>{
+    e.preventDefault()
+    if(!home.hidden&&!busy)get('dropHint').hidden=false
+  })
+  window.addEventListener('dragleave',e=>{if(!e.relatedTarget)get('dropHint').hidden=true})
+  window.addEventListener('drop',e=>{
+    e.preventDefault()
+    get('dropHint').hidden=true
+    if(home.hidden||busy)return
+    if(e.dataTransfer.files.length===1)study(e.dataTransfer.files[0])
+    else note.textContent='Drop one photo at a time.'
+  })
+  const originalFrame=new Image()
+  const edges=[...get('edges').querySelectorAll('input')]
+  edges.forEach(input=>input.oninput=()=>{
+    selection=edges.map(edge=>edge.valueAsNumber)
+    paint(true)
+  })
+  function paint(editing=false){
+    const [w,h]=rows[0].source_size
+    const [l,t,r,b]=selection
+    edges.forEach((edge,i)=>{
+      edge.max=i%2?h:w
+      if(!editing)edge.value=Number.isFinite(selection[i])?selection[i]:''
+    })
+    const invalid=edges.some(edge=>!Number.isInteger(edge.valueAsNumber)||!edge.validity.valid)
+    const sx=canvas.width/w, sy=canvas.height/h
+    ctx.drawImage(originalFrame,0,0,canvas.width,canvas.height)
+    if(invalid){
+      get('frameInfo').textContent=''
+      get('applyFrame').disabled=true
+      get('frameError').textContent='Use whole pixels within '+w+' × '+h+'.'
+      return
+    }
+    ctx.fillStyle='#000a'
+    ctx.beginPath()
+    ctx.rect(0,0,canvas.width,canvas.height)
+    ctx.rect(l*sx,t*sy,(r-l)*sx,(b-t)*sy)
+    ctx.fill('evenodd')
+    ctx.lineWidth=3
+    ctx.strokeStyle='#f2cc91'
+    ctx.strokeRect(l*sx,t*sy,(r-l)*sx,(b-t)*sy)
+    get('frameInfo').textContent=(r-l)+' × '+(b-t)+' px'
+    get('applyFrame').disabled=busy||r-l<96||b-t<96
+    get('frameError').textContent=r-l<96||b-t<96?'Select at least 96 pixels on each side.':''
+  }
+  get('adjust').onclick=async()=>{
+    pause()
+    originalFrame.src=full
+    await originalFrame.decode()
+    const [w,h]=rows[0].source_size
+    const scale=Math.min(1,1600/Math.max(w,h))
+    canvas.width=Math.round(w*scale)
+    canvas.height=Math.round(h*scale)
+    selection=rows[0].frame||[0,0,w,h]
+    paint()
+    dialog.showModal()
+  }
+  function point(e){
+    const rect=canvas.getBoundingClientRect()
+    return rows[0].source_size.map((n,i)=>Math.round(n*Math.min(1,Math.max(0,
+      i?(e.clientY-rect.top)/rect.height:(e.clientX-rect.left)/rect.width))))
+  }
+  canvas.onpointerdown=e=>{
+    if(!busy){document.activeElement.blur();start=point(e);canvas.setPointerCapture(e.pointerId)}
+  }
+  canvas.onpointermove=e=>{
+    if(!start||busy)return
+    const [x,y]=point(e)
+    selection=[Math.min(x,start[0]),Math.min(y,start[1]),Math.max(x,start[0]),Math.max(y,start[1])]
+    paint()
+  }
+  canvas.onlostpointercapture=()=>{start=null}
+  get('resetFrame').onclick=()=>{if(!busy){selection=[0,0,...rows[0].source_size];paint()}}
+  get('cancelFrame').onclick=()=>{if(!busy)dialog.close()}
+  dialog.oncancel=e=>{if(busy)e.preventDefault()}
+  get('applyFrame').onclick=()=>study(file,selection)
+}
+</script>

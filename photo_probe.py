@@ -20,7 +20,7 @@ class InvalidImage(ValueError):
 
 def check_png_transfer(path):
     # Pillow drops unrecognized public chunks. Check cICP before pixel data.
-    with path.open("rb") as stream:
+    with (io.BytesIO(path.getbuffer()) if isinstance(path, io.BytesIO) else path.open("rb")) as stream:
         stream.seek(8)
         while header := stream.read(8):
             size = int.from_bytes(header[:4], "big")

@@ -1,8 +1,20 @@
 # Photography Teaching App
 
-The local probe measures rendered brightness and subject placement from reviewed coordinates. It accepts SDR JPEG, PNG and static WebP files.
+## Photo Study
 
-## Run locally
+Double-click **Photo Study.command** on a Mac with the project environment installed. Keep its Terminal window open and press Control-C to stop. For a fixed local address run `.venv/bin/python local_app.py` and visit [Photo Study](http://127.0.0.1:8765/).
+
+Choose or drop one upright or EXIF-rotated SDR JPEG, PNG or still WebP. The app accepts up to 25 MiB and 24 million pixels. Each side must be at least 96 pixels and the longest side can be up to 12 times the shortest. Export HEIC, RAW, HDR and animated files as still SDR images first. For screenshots, use **Adjust photo frame** to exclude surrounding controls by dragging or entering pixel edges. **Full frame** restores the original bounds when applied.
+
+The player opens the available comparisons automatically. Use the tabs to change lessons, **Original** to compare, and **See the evidence** for measurements. Color and light are measured on the selected raster. The grid uses a red detail when supported. A trace suggests a possible visual relationship. These experimental interpretations can change with framing or resizing. There is no automatic subject identification, ranking or inference of camera settings.
+
+The app listens on this Mac only. Photo bytes go to the local Python process for analysis, with no upload storage or access log. The browser holds the current photo until you choose **New photo** or leave. The two optional curated collections use the existing local `results/ten-techniques-05` and `results/connected-lessons-01` exports. A checkout without those files still supports uploads.
+
+## Validation tools
+
+The local probe measures rendered brightness and subject placement from reviewed coordinates.
+
+### Environment and validation
 
 Use Python 3.12. Extract the local archive into `fixtures/` so that `fixtures/Photography_Teaching_App_Test_Images/` contains the cycling and screenshot folders. Keep the archive, photos and reports local.
 
