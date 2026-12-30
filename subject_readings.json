@@ -1,0 +1,386 @@
+[
+  {
+    "photo": "t18.jpg",
+    "batch": "subject-stability-01",
+    "short": "Reflection",
+    "exercise": "Find an arch over still water. Lower your phone until a boat or a patch of bright water sits between the two curves.",
+    "lines": {
+      "arch": [[0,302],[52,281],[112,262],[183,245],[245,235],[303,228],[367,223],[411,222],[471,224],[534,229],[594,236],[630,242],[686,254]],
+      "echo": [[0,378],[42,391],[100,409],[164,426],[222,438],[290,448],[358,456],[420,459],[487,459],[547,456],[608,451],[658,443]],
+      "upper": [[0,242],[62,220],[132,201],[204,184],[264,175],[338,167],[414,164],[481,167],[553,174],[623,186],[697,205]],
+      "blue": [[489,306],[497,277],[532,275],[579,277],[592,305],[591,318],[552,326],[522,324],[496,318],[489,306]],
+      "white": [[383,279],[386,266],[405,265],[442,271],[439,289],[416,288],[386,284],[383,279]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["arch", "echo"],
+        "label": "Reflection",
+        "cue": "Follow the red arch <em>into the water.</em>",
+        "title": "The river completes <em>the frame.</em>",
+        "watch": "The bridge curves up. Its reflection bends down, leaving a pocket of open water between them.",
+        "takeaway": "Both boats fit inside that opening. The two arcs hold them together, even though they sit apart.",
+        "numbers": "The upper line follows the underside of the bridge. The lower line follows its reflected edge until it fades into the bank."
+      },
+      {
+        "tab": "Bridge",
+        "marks": ["red footbridge"],
+        "lines": ["upper", "arch"],
+        "label": "Shape",
+        "cue": "Watch the curve <em>flatten out.</em>",
+        "title": "A low arch <em>spans the frame.</em>",
+        "watch": "The red lattice runs from one edge of the photo to the other. Its shallow curve leaves the canal visible underneath.",
+        "takeaway": "Keep the far bank in view. It shows how much space is open below the bridge.",
+        "numbers": "Both edges of the red lattice are traced to the point where branches obscure the right end."
+      },
+      {
+        "tab": "Boats",
+        "marks": ["blue boat", "white boat"],
+        "lines": ["white", "blue"],
+        "label": "Depth",
+        "cue": "Compare the <em>two bows.</em>",
+        "title": "Two boats, <em>one bank.</em>",
+        "watch": "The blue boat sits lower and looks larger. The white boat sits higher, closer to the bend.",
+        "takeaway": "That change in size and position gives the canal depth inside a nearly flat pattern of curves.",
+        "numbers": "The outlines follow the visible boats above the waterline. Their reflections are left out."
+      }
+    ]
+  },
+  {
+    "photo": "b31.jpg",
+    "batch": "subject-stability-01",
+    "short": "Scale",
+    "exercise": "Frame a large object from the side. Wait until a passerby clears its edge, then take a second photo without them.",
+    "lines": {
+      "hull": [[126,316],[132,335],[145,356],[168,365],[222,376],[284,377],[349,376],[412,373],[464,369],[511,371],[535,374],[545,352],[554,318],[561,283]],
+      "deck": [[125,301],[195,308],[235,316],[309,318],[365,317],[425,308],[490,297],[561,283]],
+      "walker": [[620,314],[631,317],[637,327],[637,345],[632,359],[622,366],[612,363],[605,353],[604,336],[608,323],[614,316],[620,314]],
+      "feet": [[571,361],[594,361],[611,360],[631,360],[651,359],[681,358]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["hull", "walker"],
+        "label": "Relative size",
+        "cue": "Find the figure <em>past the bow.</em>",
+        "title": "A person gives <em>the boat scale.</em>",
+        "watch": "The dark figure just beyond the bow is barely taller than the strip of white hull beside them.",
+        "takeaway": "That familiar shape makes the boat feel substantial, even with most of the sky and beach still in view.",
+        "numbers": "The circle identifies the walker beside the bow. Apparent sizes in the frame cannot give a real boat length."
+      },
+      {
+        "tab": "Boat",
+        "marks": ["fishing boat"],
+        "lines": ["deck", "hull"],
+        "label": "Visual weight",
+        "cue": "Follow the <em>white hull.</em>",
+        "title": "A bright shape <em>holds the left.</em>",
+        "watch": "The white hull makes a broad, unbroken patch against the brown beach. The masts are taller but much thinner.",
+        "takeaway": "The hull carries the boat’s visual weight. The masts connect it to the dark sky.",
+        "numbers": "The two traces isolate the long shape of the hull below the cabin."
+      },
+      {
+        "tab": "Walker",
+        "marks": ["beach walker"],
+        "lines": ["walker", "feet"],
+        "label": "Separation",
+        "cue": "Look for <em>clear sand.</em>",
+        "title": "A small gap <em>keeps the figure visible.</em>",
+        "watch": "A sliver of empty shore separates the dark coat from the bow. Pale sand keeps the legs distinct.",
+        "takeaway": "A few steps to the left would put the walker against the boat and weaken the silhouette.",
+        "numbers": "The short line follows the strip of beach at the walker’s feet. The small circle leaves space around the figure."
+      }
+    ]
+  },
+  {
+    "photo": "m15.jpg",
+    "batch": "subject-stability-01",
+    "short": "Gesture",
+    "exercise": "Photograph two people or animals together. Wait for a moment when their postures differ, then compare it with a frame where they match.",
+    "lines": {
+      "player": [[382,374],[371,344],[367,309],[367,269],[377,237],[350,233],[342,220],[343,199],[356,169],[365,146],[361,123],[367,101],[389,90],[395,87],[397,64],[404,51],[417,42],[432,40],[447,45],[458,56],[461,77],[456,92],[480,96],[495,118],[502,134]],
+      "dog": [[444,430],[459,406],[466,382],[482,361],[496,335],[517,317],[545,305],[577,296],[608,291],[642,289],[668,279],[692,273],[721,272],[748,279],[769,286],[783,303],[793,336],[812,353],[835,379],[847,406]],
+      "keys": [[404,143],[441,139],[462,144],[465,233],[444,242],[410,246],[404,143]],
+      "hand": [[385,190],[397,190],[407,195],[419,197],[421,204],[406,203],[416,214],[401,212],[393,208]],
+      "paws": [[433,422],[449,415],[459,418],[463,410],[478,408],[488,415],[494,433],[505,432],[522,427],[540,433],[549,448],[539,456],[516,458],[504,454],[487,456],[469,452],[456,446],[443,446],[433,441]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["player", "dog"],
+        "label": "Contrasting gestures",
+        "cue": "Compare the two <em>postures.</em>",
+        "title": "One upright. <em>One asleep.</em>",
+        "watch": "The musician sits upright behind the accordion. The dog stretches across the pavement, chin on its paws.",
+        "takeaway": "The contrast turns a street performance into a small story about the audience.",
+        "numbers": "One contour rises along the musician’s side. The other follows the dog’s back across the pavement."
+      },
+      {
+        "tab": "Player",
+        "marks": ["accordionist"],
+        "lines": ["keys", "hand"],
+        "label": "Local contrast",
+        "cue": "Watch the <em>white keys.</em>",
+        "title": "The brightest detail <em>is under her hand.</em>",
+        "watch": "A narrow column of white keys cuts through the dark coat. Her fingers cross the pattern of black and white.",
+        "takeaway": "That little break in the pattern makes the playing hand easy to find.",
+        "numbers": "The outline follows the keyboard and the nearby fingers, a detail within the seated figure."
+      },
+      {
+        "tab": "Dog",
+        "marks": ["sleeping dog"],
+        "lines": ["dog", "paws"],
+        "label": "Gesture",
+        "cue": "Follow the back <em>to the paws.</em>",
+        "title": "The dog settles <em>into a long curve.</em>",
+        "watch": "The back slopes down toward the muzzle. Both paws lie flat beside the bowl.",
+        "takeaway": "The low, resting pose gives the picture its quiet counterpoint.",
+        "numbers": "The back and paws are separate visible contours. The bowl and pavement are excluded."
+      }
+    ]
+  },
+  {
+    "photo": "t10.jpg",
+    "batch": "subject-stability-01",
+    "short": "Framing",
+    "exercise": "Look through a gap between two tall structures. Wait for a moving subject to appear inside the gap with clear space on both sides.",
+    "lines": {
+      "left": [[260,567],[260,447],[233,439],[232,373],[234,271]],
+      "right": [[633,284],[636,360],[639,451],[663,458],[664,504],[666,534]],
+      "upper": [[234,271],[334,273],[429,277],[528,280],[633,284]],
+      "span": [[262,499],[311,491],[367,483],[419,477],[466,473],[510,476],[562,484],[615,494],[664,504]],
+      "boat": [[501,556],[502,532],[523,531],[525,521],[560,523],[563,530],[600,531],[610,548],[608,565],[594,570],[559,568],[525,565],[501,561],[501,556]],
+      "wake": [[495,558],[480,560],[469,567],[449,572],[418,575],[387,589]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["left", "span", "right", "boat"],
+        "label": "Frame within a frame",
+        "cue": "Look below <em>the crossing.</em>",
+        "title": "A small boat <em>fills the opening.</em>",
+        "watch": "The towers bracket the river. The lower span makes a ceiling just above the passenger boat.",
+        "takeaway": "The red hull gives that gap a subject of its own.",
+        "numbers": "The lines follow the inner edges of the towers, underside of the lower span and visible passenger boat."
+      },
+      {
+        "tab": "Towers",
+        "marks": ["left tower", "right tower", "Tower Bridge"],
+        "lines": ["left", "upper", "right"],
+        "label": "Enclosure",
+        "cue": "Trace the space <em>between the towers.</em>",
+        "title": "The towers enclose <em>a patch of sky.</em>",
+        "watch": "The inner edges rise on either side of a pale rectangle. The high walkway closes the top.",
+        "takeaway": "The open sky makes the two stone towers read as a pair.",
+        "numbers": "The outlines follow the sides facing the central opening and the underside of the high walkway."
+      },
+      {
+        "tab": "Boat",
+        "marks": ["passenger boat"],
+        "lines": ["boat", "wake"],
+        "label": "Movement",
+        "cue": "Find the <em>white wake.</em>",
+        "title": "A wake gives <em>the boat direction.</em>",
+        "watch": "The red hull sits right of center. A fan of pale water trails away to its left.",
+        "takeaway": "The wake suggests movement across a picture built mostly from fixed verticals.",
+        "numbers": "The short broken edge in the water is a visible wake. It does not establish the boat’s speed."
+      }
+    ]
+  },
+  {
+    "photo": "r18.jpg",
+    "batch": "independent-subjects-01",
+    "short": "Distance",
+    "exercise": "Find two similar subjects at different distances. Shift sideways until each has its own patch of background.",
+    "lines": {
+      "near": [[349,273],[348,254],[352,244],[356,242],[354,235],[355,231],[361,229],[366,232],[367,238],[365,242],[373,244],[384,250],[396,252],[394,256],[378,253],[374,259],[373,273],[362,276],[349,273]],
+      "far": [[199,189],[209,193],[214,202],[212,213],[204,219],[194,218],[186,212],[184,201],[189,193],[199,189]],
+      "left": [[220,278],[242,273],[291,265],[344,255],[351,254]],
+      "right": [[398,253],[414,266],[437,282]],
+      "bridge": [[208,136],[270,137],[336,138],[393,140],[421,142]],
+      "water": [[145,206],[206,208],[260,209],[312,209],[347,205],[413,204]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["near", "far"],
+        "label": "Depth through repetition",
+        "cue": "Find the <em>second rower.</em>",
+        "title": "One gesture, <em>two distances.</em>",
+        "watch": "A small dark figure sits below the left end of the bridge. The nearer rower repeats that shape lower in the frame.",
+        "takeaway": "The difference in their apparent sizes makes the stretch of river between them easier to feel.",
+        "numbers": "The two marks identify separate rowers. Their heights in the photo suggest depth without measuring distance."
+      },
+      {
+        "tab": "Rowers",
+        "marks": ["near rower", "far rower", "rowing shell"],
+        "lines": ["left", "near", "right"],
+        "label": "Silhouette",
+        "cue": "Follow the <em>yellow blades.</em>",
+        "title": "The oars spread <em>across the water.</em>",
+        "watch": "The yellow blades sit wide apart on the pale river. Their thin shafts lead back to the dark shirt.",
+        "takeaway": "The rower occupies very little space. The reach of the oars gives the figure a much wider presence.",
+        "numbers": "The strokes follow the visible oar shafts and torso of the nearer rower."
+      },
+      {
+        "tab": "Bridge",
+        "marks": ["railway bridge"],
+        "lines": ["bridge", "far", "water"],
+        "label": "Background separation",
+        "cue": "Look under <em>the left end.</em>",
+        "title": "The far rower <em>almost disappears.</em>",
+        "watch": "The distant figure overlaps the dark water beneath the bridge. Only a small edge stands out against the stone.",
+        "takeaway": "Compare the nearer rower against pale water. Background tone makes the difference in visibility even stronger.",
+        "numbers": "The upper line indicates the bridge deck. The lower line follows the base of the support and the water beyond it."
+      }
+    ]
+  },
+  {
+    "photo": "m28.jpg",
+    "batch": "subject-stability-01",
+    "short": "Timing",
+    "exercise": "Find a busy path with people standing still. Keep the phone in place and take a short burst as someone crosses the gap.",
+    "lines": {
+      "walker": [[199,406],[237,388],[249,364],[258,308],[255,284],[264,259],[263,244],[269,226],[280,214],[296,213],[304,221],[307,233],[302,252],[310,263],[315,305],[322,320],[345,348],[342,364]],
+      "stride": [[252,351],[279,387],[244,436],[232,457],[236,463],[241,455],[242,475],[257,481],[272,479],[257,471],[255,461],[287,411],[291,439],[298,476],[301,492],[315,501],[335,500],[311,480],[307,434],[303,405],[308,383],[305,349]],
+      "left": [[389,376],[375,364],[370,316],[361,270],[356,227],[364,213],[370,205],[365,198],[368,186],[380,180],[390,184],[391,203],[398,218],[405,240]],
+      "right": [[586,384],[579,376],[588,349],[592,307],[596,274],[585,235],[579,228],[585,214],[601,201],[600,186],[608,175],[621,175],[629,185],[632,207],[634,221],[628,267],[625,313],[624,369],[636,378]],
+      "case": [[442,377],[458,374],[458,357],[493,350],[504,336],[520,331],[536,326],[549,335],[550,359],[544,376],[535,393],[488,399],[448,388],[442,377]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["walker", "left", "right"],
+        "label": "Separation",
+        "cue": "Watch the gaps <em>between people.</em>",
+        "title": "A clear gap <em>for each figure.</em>",
+        "watch": "The woman in red passes just left of the banjo player. A strip of railing still shows between their shoulders.",
+        "takeaway": "The timing keeps the walker and the musicians distinct in a crowded scene.",
+        "numbers": "The outlines follow visible body edges. The two untraced walkers at the far left stay in the original frame."
+      },
+      {
+        "tab": "Walker",
+        "marks": ["walker in red"],
+        "lines": ["walker", "stride"],
+        "label": "Gesture",
+        "cue": "Follow the <em>long stride.</em>",
+        "title": "Her stride <em>cuts across the scene.</em>",
+        "watch": "One boot reaches forward while the other lifts behind her. The musicians’ feet stay close together.",
+        "takeaway": "The difference in posture separates someone passing through from people staying put.",
+        "numbers": "The lower contour follows the boots and trouser legs. This single frame suggests movement through posture."
+      },
+      {
+        "tab": "Musicians",
+        "marks": ["left musician", "right musician"],
+        "lines": ["left", "case", "right"],
+        "label": "Grouping",
+        "cue": "Find the case <em>between them.</em>",
+        "title": "The open case <em>joins the pair.</em>",
+        "watch": "The musicians face inward across a gap. The open instrument case sits on the pavement between them.",
+        "takeaway": "That shared object connects two figures who stand well apart.",
+        "numbers": "Two outer gestures and the open instrument case are traced separately."
+      }
+    ]
+  },
+  {
+    "photo": "t20.jpg",
+    "batch": "independent-subjects-01",
+    "short": "Proportion",
+    "exercise": "Photograph a building with a door in view. Include a familiar object nearby, then compare how large the building feels without it.",
+    "lines": {
+      "tower": [[275,324],[279,224],[280,121],[282,75],[283,47],[299,46],[300,53],[316,51],[319,43],[346,28],[366,50],[376,50],[377,42],[391,42],[404,73],[405,124],[403,212],[407,326]],
+      "door": [[324,328],[324,302],[325,297],[328,292],[334,290],[339,292],[342,297],[343,303],[343,328]],
+      "boat": [[427,360],[469,361],[513,362],[549,360],[584,354],[582,371],[575,378],[553,383],[490,385],[448,383],[430,381],[427,360]],
+      "bank": [[7,349],[99,353],[174,355],[265,360],[354,364],[427,366]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["tower", "boat"],
+        "label": "Visual balance",
+        "cue": "Compare the <em>two shapes.</em>",
+        "title": "A low boat <em>balances a tall tower.</em>",
+        "watch": "The pale tower rises near the center. The dark boat rests low on the right, clear of the stone wall.",
+        "takeaway": "Its long horizontal shape gives the lower corner weight without competing with the tower’s height.",
+        "numbers": "The lines describe the central tower and the visible hull. The church mark represents the building as a whole."
+      },
+      {
+        "tab": "Door",
+        "marks": ["arched door", "church"],
+        "lines": ["tower", "door"],
+        "label": "Familiar size",
+        "cue": "Find the arch <em>at the base.</em>",
+        "title": "The door makes <em>the tower feel tall.</em>",
+        "watch": "A small dark doorway sits between two heavy buttresses. The tower continues far above it.",
+        "takeaway": "A doorway has a familiar scale. It gives the height of the stonework a human reference.",
+        "numbers": "The inner edge of the doorway is compared with the tower silhouette. The image provides no exact building height."
+      },
+      {
+        "tab": "Boat",
+        "marks": ["moored boat"],
+        "lines": ["bank", "boat"],
+        "label": "Edge contrast",
+        "cue": "Follow the bank <em>to the bow.</em>",
+        "title": "A white rim <em>separates the boat.</em>",
+        "watch": "The hull is almost as dark as the water. A narrow white stripe runs along its upper edge.",
+        "takeaway": "That bright line lets the boat hold its shape against the darker bank.",
+        "numbers": "One stroke follows the edge of the bank. The other follows the upper rim and lower hull."
+      }
+    ]
+  },
+  {
+    "photo": "l44.png",
+    "batch": "lesson-subjects-02",
+    "short": "Repetition",
+    "exercise": "Find a repeating shape such as a row of roofs. Move sideways until each has its own gap, then include one clear variation.",
+    "lines": {
+      "left": [[410,116],[410,109],[423,99],[436,97],[448,107],[448,116]],
+      "middle": [[566,117],[566,107],[582,100],[610,98],[625,106],[625,116]],
+      "right": [[657,107],[683,88],[717,92],[736,105],[731,106],[731,121],[710,122],[710,126],[662,124],[662,106],[657,107]],
+      "gable": [[657,107],[683,89],[712,106]],
+      "window": [[670,108],[680,108],[680,117],[670,117],[670,108]]
+    },
+    "readings": [
+      {
+        "tab": "Scene",
+        "marks": [],
+        "lines": ["left", "middle", "right"],
+        "label": "Repetition",
+        "cue": "Follow the <em>three roofs.</em>",
+        "title": "Three red roofs, <em>unevenly spaced.</em>",
+        "watch": "The first barn stands alone. The next two roofs sit close together against the hillside.",
+        "takeaway": "The repeated color connects the buildings. The changing gap keeps them from reading as a single stripe.",
+        "numbers": "The rooflines are traced on the original panorama. The gaps compare visible roof edges across the image."
+      },
+      {
+        "tab": "Barns",
+        "marks": ["left barn", "middle barn"],
+        "lines": ["left", "middle"],
+        "label": "Repetition",
+        "cue": "Compare the <em>two barns.</em>",
+        "title": "The same roof <em>changes shape.</em>",
+        "watch": "The isolated barn has a narrow red end. The middle barn shows a longer side beneath its roof.",
+        "takeaway": "A change in viewing angle adds variety even when the color and roof pitch look similar.",
+        "numbers": "Both traces follow the visible roof and outside walls. The red house is left unmarked."
+      },
+      {
+        "tab": "House",
+        "marks": ["right house"],
+        "lines": ["gable", "window"],
+        "label": "Local contrast",
+        "cue": "Watch the <em>white trim.</em>",
+        "title": "A white edge <em>sets the house apart.</em>",
+        "watch": "White trim outlines the gable and the small dark window. The two barns have less contrast along their edges.",
+        "takeaway": "The extra detail gives the house a distinct identity within the group.",
+        "numbers": "Only the front gable and near window are traced in this view."
+      }
+    ]
+  }
+]

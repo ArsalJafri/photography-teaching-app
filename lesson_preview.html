@@ -234,6 +234,17 @@ body:has(dialog[open]),body.expanded{overflow:hidden}
  #catalog .catalogHead{position:sticky;z-index:2;top:-3vw;background:#181917;padding:10px 0;margin-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){.edition *{transition:none!important}}
+.subjectStudy nav{flex-wrap:wrap}
+.subjectStudy #window{cursor:crosshair}
+.subjectStudy #numbers a{color:var(--gold)}
+.subjectStudy #explore{text-align:center;margin:14px 0 0;color:var(--muted);font-size:13px}
+.subjectStudy.expanded #explore{display:none}
+@media(max-width:980px){
+ .subjectStudy nav button{padding-inline:10px}
+}
+@media(max-width:370px){
+ .subjectStudy nav button{padding-inline:8px;font-size:12px}
+}
 </style>
 <main>
 <header>
@@ -300,7 +311,15 @@ const ink = get('ink')
 const brush = ink.getContext('2d')
 let gridVisible=true
 let together=get('together').getAttribute('aria-pressed')==='true'
+let readingIndex=0
+function tracingMode(row,key,framing){
+  return framing?row.framing:key==='trace'?traceFor(row):row[key]
+}
+function traceFor(row){
+  return row.readings?.[readingIndex].trace||row.trace
+}
 function tracePaths(demo){
+  if(demo.paths)return demo.paths
   if(demo.kind==='symmetry')return [demo.path,demo.contours.left,demo.contours.right]
   if(demo.kind==='leading')return [demo.path,demo.contours.right]
   if(demo.contours)return [demo.contours.span,demo.path,demo.contours.upper]
@@ -407,6 +426,9 @@ function reveal(show){
   get('explanation').inert=!show
   get('prompt').hidden=show
 }
+function multipleLines(demo){
+  return !!demo.contours||demo.paths?.length>1
+}
 function traceLabel(demo,t){
   const count=tracePaths(demo).length
   const label=count===2?'Both lines':'All '+count+' lines'
@@ -487,7 +509,7 @@ function render(){
   const t=Number(slider.value)/1000
   const thirds=mode==='framing', crop=mode==='crop', color=mode==='color'
   const framing=thirds||crop
-  const demo=framing?row.framing:row[mode]
+  const demo=tracingMode(row,mode,framing)
   let x=0,y=0,width=w,height=h
   if(crop && !original){
     const [a,b]=demo.crops
@@ -553,7 +575,7 @@ function render(){
   }
   image.classList.toggle('outline',tracing && showMarks && !original)
   slider.style.setProperty('--pos',t*100+'%')
-  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':demo.contours?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?(thirds&&t===0?'Full photo':'Red · '+(100*(demo.anchor[0]-x)/width).toFixed(1)+'% across'):
+  get('state').textContent=original?'Original photo':tracing?(t===0?'Original photo':multipleLines(demo)?traceLabel(demo,t):'Trace · '+Math.round(t*100)+'%'):framing?(thirds&&t===0?'Full photo':'Red · '+(100*(demo.anchor[0]-x)/width).toFixed(1)+'% across'):
     showMarks?'Selected areas':t===1||t===0?'Original photo':t===.25?(color?'Muted':'Low contrast'):t<.25?'Lowering contrast':t<.5?'Selected areas':color?'Color returns':'Contrast returns'
   if(!original && t>0){
     if(mode==='grade')get('state').textContent='Simulation · '+Math.round(saturation)+'% saturation'
@@ -607,7 +629,7 @@ function play(){
     seek(current<250||current===1000?250:current<500?500:1000)
     return
   }
-  const count=mode==='trace' && !together?tracePaths(rows[index].trace).length:1
+  const count=mode==='trace' && !together?tracePaths(traceFor(rows[index])).length:1
   const start=Number(slider.value)
   if(reduced.matches && count>1){
     seek(traceStops(count).find(stop=>stop>start)??0)
@@ -637,7 +659,7 @@ function play(){
 }
 const reviewStops={space:[170,330,1000],tone:[600,1000],color:[200,450,740,1000],grade:[450,1000]}
 function presentStudy(row,key){
-  const copy=key==='crop'?row.crop:key==='trace'&&row.foreground?row.foreground:row.study
+  const copy=row.readings?row.readings[readingIndex]:key==='crop'?row.crop:key==='trace'&&row.foreground?row.foreground:row.study
   for(const field of ['cue','title'])get(field).innerHTML=copy[field]
   for(const field of ['watch','takeaway','exercise','label'])get(field).textContent=copy[field]
   const [w,h]=row.dimensions
@@ -650,6 +672,23 @@ function presentStudy(row,key){
   }
   if(row.credit)notes.push(row.credit.title.slice(5)+' · '+row.credit.artist+' · '+row.credit.license.toUpperCase())
   get('numbers').textContent=notes.join('\n')
+  if(row.readings){
+    const info=get('numbers')
+    const names=copy.marks.length?copy.marks:Object.keys(row.evidence.manual)
+    const hits=names.filter(name=>row.evidence.matched.includes(name))
+    info.textContent=copy.numbers+'\n\nHand-drawn guides · '+w+' × '+h+' px'+
+      '\nOriginal DINO · '+hits.length+' of '+names.length+' selected subjects matched in the four-view check.'+
+      (hits.length?' Matched '+hits.join(', ')+'.':'')+'\n\n'
+    const credit=row.attribution
+    for(const [url,text] of [[credit.source,credit.artist],[credit.terms,credit.license]]){
+      const link=document.createElement('a')
+      link.href=url
+      link.textContent=text
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      info.append(link,' ')
+    }
+  }
   const controls={
     space:['Skier','Snowfield'],grade:['Pushed','Restrained'],detailStudy:[null,'Soft background'],
     color:['Sky','Full color'],tone:['Beam','Pavilion']
@@ -664,7 +703,7 @@ function presentStudy(row,key){
     get('to').textContent=end
   }
   for(const button of document.querySelectorAll('nav button')){
-    button.setAttribute('aria-pressed',button.dataset.mode===(key==='crop'?'framing':key))
+    button.setAttribute('aria-pressed',row.readings?Number(button.dataset.reading)===readingIndex:button.dataset.mode===(key==='crop'?'framing':key))
   }
   stage.classList.toggle('vertical',h>w)
   stage.classList.toggle('panorama',w/h>3 && key!=='crop')
@@ -684,7 +723,7 @@ function lesson(key){
   get('compare').setAttribute('aria-pressed',crop)
   get('guide').classList.toggle('crop',crop)
   gridVisible=true
-  get('timing').hidden=key!=='trace'||!rows[index].trace.contours
+  get('timing').hidden=key!=='trace'||!multipleLines(traceFor(rows[index]))
   original=false
   showMarks=false
   slider.value=0
@@ -705,7 +744,7 @@ function lesson(key){
     get('takeaway').textContent=''
     return
   }
-  const demo=framing?row.framing:row[key]
+  const demo=tracingMode(row,key,framing)
   const color=key==='color'
   const [w,h]=row.dimensions
   get('muted').hidden=framing||key==='trace'
@@ -715,7 +754,7 @@ function lesson(key){
   if(edition){
     if(framing)get('guide').dataset.target=demo.anchor[0]<w/2?'left':'right'
     get('from').textContent=crop?'Centered':'Photo'
-    get('to').textContent=crop?'Right third':framing?'Full grid':key==='trace'?(demo.contours?'All lines':'Full trace'):color?'Full color':'Original contrast'
+    get('to').textContent=crop?'Right third':framing?'Full grid':key==='trace'?(multipleLines(demo)?'All lines':'Full trace'):color?'Full color':'Original contrast'
     presentStudy(row,key)
   }else presentAutomatic(row,key,demo,w,h,framing,crop,color)
   render()
@@ -770,7 +809,7 @@ function presentAutomatic(row,key,demo,w,h,framing,crop,color){
       numbers+=' The bright curve spans '+Math.round(100*(span.at(-1)[0]-span[0][0])/w)+'% of the width. The sample below it crosses between light and dark '+brightness_changes+' times. The upper line follows the first strong drop in brightness across 80 columns.'
     }
     get('from').textContent='Photo'
-    get('to').textContent=demo.contours?'All lines':'Full trace'
+    get('to').textContent=multipleLines(demo)?'All lines':'Full trace'
   } else if(key==='framing'){
     const u=demo.anchor[0]/w
     const side=u<.5?'left':'right'
@@ -836,7 +875,28 @@ function centerThumbnail(){
   const strip=get('strip'),item=strip.children[index]
   strip.scrollLeft=item.offsetLeft-strip.children[0].offsetLeft-strip.clientWidth/2+item.clientWidth/2
 }
+function chooseReading(n){
+  readingIndex=n
+  lesson('trace')
+  if(reduced.matches)seek(1000)
+}
+function subjectAt(row,x,y,width,height){
+  let choice=0, nearest=Infinity
+  row.readings.forEach((reading,i)=>{
+    for(const target of Object.values(reading.targets)){
+      const [l,t,r,b]=target.box
+      const [cx,cy]=target.point
+      const distance=Math.hypot((x-cx)*width,(y-cy)*height)
+      if(((l<=x&&x<=r&&t<=y&&y<=b)||distance<=20)&&distance<nearest){
+        choice=i
+        nearest=distance
+      }
+    }
+  })
+  return choice
+}
 function select(n){
+  readingIndex=0
   index=(n+rows.length)%rows.length
   const row=rows[index]
   get('count').textContent=String(index+1).padStart(edition?2:1,'0')+' / '+rows.length
@@ -859,9 +919,14 @@ function select(n){
       button.onclick=action
       nav.append(button)
     }
-    if(row.foreground)tab(row.foreground.short,'trace',()=>lesson('trace'))
+    if(row.readings){
+      row.readings.forEach((reading,i)=>{
+        tab(reading.tab,'trace',()=>chooseReading(i))
+        nav.lastChild.dataset.reading=i
+      })
+    }else if(row.foreground)tab(row.foreground.short,'trace',()=>lesson('trace'))
     rows.forEach((other,i)=>{
-      if(other.image===row.image)tab(other.study.short,other.mode,()=>i===index?lesson(other.mode):select(i))
+      if(!row.readings&&other.image===row.image)tab(other.study.short,other.mode,()=>i===index?lesson(other.mode):select(i))
     })
     if(nav.childElementCount===1)nav.firstChild.disabled=true
   }
@@ -908,6 +973,21 @@ function playIcon(){
 
 function setupEdition(){
   document.body.classList.add('edition')
+  if(rows[0].readings){
+    document.body.classList.add('subjectStudy')
+    document.title='Photo Study · Subjects'
+    document.querySelector('nav').setAttribute('aria-label','Explore the photo')
+    const hint=document.createElement('p')
+    hint.id='explore'
+    hint.textContent='Tap a subject in the photo or use the tabs above.'
+    get('media').append(hint)
+    viewport.onclick=event=>{
+      if(original||showMarks)return
+      const {left,top,width,height}=viewport.getBoundingClientRect()
+      const choice=subjectAt(rows[index],(event.clientX-left)/width,(event.clientY-top)/height,width,height)
+      if(choice!==readingIndex)chooseReading(choice)
+    }
+  }
   document.querySelector('.iris').innerHTML=icon('M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 1 1 0-21M2.2 8.3h12M10.3 1.7l6 10.3M20.1 5.3l-6 10.4M21.8 15.7h-12M13.7 22.3L7.7 12M3.9 18.7l6-10.4')
   get('prev').innerHTML=icon('M20 12H4m7-7-7 7 7 7')
   get('next').innerHTML=icon('M4 12h16m-7-7 7 7-7 7')
